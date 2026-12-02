@@ -1,0 +1,91 @@
+* {
+    border: none;
+    border-radius: 0;
+    font-family: "Ubuntu", "Noto Sans", sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    min-height: 0;
+}
+
+window#waybar {
+    background-color: transparent;
+    color: #f8fafc;
+}
+
+.modules-left, .modules-right {
+    background-color: rgba(0, 0, 0, 0.90);
+    border: 1px solid rgba(56, 189, 248, 0.28);
+    border-radius: 16px;
+    padding: 3px 8px;
+}
+
+#workspaces button {
+    padding: 0 9px;
+    margin: 2px 2px;
+    border-radius: 9px;
+    color: #64748b;
+    background: transparent;
+    transition: all 140ms ease-out;
+}
+#workspaces button:hover {
+    color: #f8fafc;
+    background-color: rgba(56, 189, 248, 0.16);
+}
+#workspaces button.focused {
+    color: #ffffff;
+    background-color: rgba(56, 189, 248, 0.24);
+}
+#workspaces button.urgent {
+    color: #f43f5e;
+}
+
+#custom-win-min, #custom-win-max, #custom-win-close {
+    padding: 0 9px;
+    margin: 2px 1px;
+    border-radius: 9px;
+    font-size: 14px;
+    color: #cbd5e1;
+    background-color: transparent;
+    transition: all 140ms ease-out;
+}
+#custom-win-min { margin-left: 4px; }
+#custom-win-min:hover { color: #fbbf24; background-color: rgba(251, 191, 36, 0.18); }
+#custom-win-max:hover { color: #38bdf8; background-color: rgba(56, 189, 248, 0.18); }
+#custom-win-close:hover { color: #f43f5e; background-color: rgba(244, 63, 94, 0.20); }
+
+#window {
+    padding: 0 10px;
+    color: #94a3b8;
+}
+
+#pulseaudio, #network, #battery, #tray {
+    padding: 0 10px;
+    margin: 2px 2px;
+    border-radius: 10px;
+    background-color: transparent;
+    color: #f1f5f9;
+    transition: all 140ms ease-out;
+}
+
+#pulseaudio:hover, #network:hover, #battery:hover {
+    background-color: rgba(56, 189, 248, 0.16);
+    color: #ffffff;
+}
+
+#custom-menu {
+    padding: 0 12px;
+    margin: 2px 2px 2px 4px;
+    border-radius: 10px;
+    color: #38bdf8;
+    background-color: rgba(56, 189, 248, 0.14);
+    font-weight: bold;
+    transition: all 140ms ease-out;
+}
+#custom-menu:hover {
+    background-color: rgba(56, 189, 248, 0.28);
+    color: #ffffff;
+}
+
+#battery.charging { color: #4ade80; }
+#battery.warning:not(.charging) { color: #fbbf24; }
+#battery.critical:not(.charging) { color: #f43f5e; }

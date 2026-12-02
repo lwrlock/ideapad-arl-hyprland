@@ -1,0 +1,81 @@
+{
+    "layer": "top",
+    "position": "top",
+    "height": 44,
+    "margin-top": 8,
+    "margin-left": 20,
+    "margin-right": 20,
+    "modules-left": [
+        "sway/workspaces",
+        "custom/win-min",
+        "custom/win-max",
+        "custom/win-close",
+        "sway/mode",
+        "sway/window"
+    ],
+    "modules-right": [
+        "pulseaudio",
+        "network",
+        "battery",
+        "tray",
+        "custom/menu"
+    ],
+    "sway/workspaces": {
+        "disable-scroll": false,
+        "all-outputs": true,
+        "format": "{name}"
+    },
+    "custom/win-min": {
+        "format": "−",
+        "tooltip": false,
+        "on-click": "/home/furkan/.local/bin/ff-win-action min",
+        "on-click-right": "/home/furkan/.local/bin/ff-win-action restore"
+    },
+    "custom/win-max": {
+        "format": "□",
+        "tooltip": false,
+        "on-click": "/home/furkan/.local/bin/ff-win-action max"
+    },
+    "custom/win-close": {
+        "format": "×",
+        "tooltip": false,
+        "on-click": "/home/furkan/.local/bin/ff-win-action close"
+    },
+    "sway/window": {
+        "max-length": 34
+    },
+    "pulseaudio": {
+        "format": "  {volume}%",
+        "format-muted": "  Muted",
+        "on-click": "/home/furkan/.local/bin/ff-audio &"
+    },
+    "network": {
+        "interval": 5,
+        "format-wifi": "  {essid}",
+        "format-ethernet": "󰈀  {ifname}",
+        "format-disconnected": "󰖪  Offline",
+        "tooltip-format": "{ifname}: {ipaddr}/{cidr} ({signalStrength}%)",
+        "on-click": "nm-connection-editor &"
+    },
+    "battery": {
+        "interval": 5,
+        "states": {
+            "warning": 30,
+            "critical": 15
+        },
+        "format": "  {capacity}% ({power:.1f}W)",
+        "format-charging": "  {capacity}% ({power:.1f}W)",
+        "format-plugged": "  {capacity}%",
+        "tooltip-format": "{timeTo}",
+        "on-click": "ff-power-manager &"
+    },
+    "tray": {
+        "icon-size": 16,
+        "spacing": 8
+    },
+    "custom/menu": {
+        "format": "⚙  Menü",
+        "tooltip": false,
+        "on-click": "/home/furkan/.local/bin/ff-panel &"
+    }
+}

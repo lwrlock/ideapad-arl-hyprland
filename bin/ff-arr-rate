@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+want="${1:-120}"
+ac=$(cat /sys/class/power_supply/AC*/online 2>/dev/null | head -n1 || echo 0)
+if [ "$want" = "60" ] && [ "${ac:-0}" = "1" ]; then
+    exit 0
+fi
+if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
+    hyprctl keyword monitor "eDP-1,2880x1800@${want},0x0,2" >/dev/null 2>&1 || true
+else
+    swaymsg output eDP-1 mode "2880x1800@${want}.000Hz" >/dev/null 2>&1 || true
+fi

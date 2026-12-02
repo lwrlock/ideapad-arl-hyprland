@@ -1,0 +1,12 @@
+show=drun
+width=440
+height=300
+location=center
+allow_images=true
+image_size=22
+insensitive=true
+allow_markup=true
+no_actions=true
+matching=contains
+prompt=Aç...
+term=/home/furkan/.local/bin/kitty

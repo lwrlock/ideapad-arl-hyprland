@@ -1,0 +1,78 @@
+# PipeWire Yerel Hi-Fi Filter-Chain (Sıfır Çamur, Cam Gibi Netlik)
+context.properties = {
+    log.level = 0
+}
+
+context.spa-libs = {
+    audio.convert.* = audioconvert/libspa-audioconvert
+    support.*       = support/libspa-support
+}
+
+context.modules = [
+    { name = libpipewire-module-rt
+        args = { nice.level = -11 }
+        flags = [ ifexists nofail ]
+    }
+    { name = libpipewire-module-protocol-native }
+    { name = libpipewire-module-client-node }
+    { name = libpipewire-module-adapter }
+    { name = libpipewire-module-filter-chain
+        args = {
+            node.description = "JBL Tune 730BT Hi-Fi (Zero Mud)"
+            media.name       = "JBL Tune 730BT Hi-Fi"
+            filter.graph = {
+                nodes = [
+                    {
+                        type   = builtin
+                        name   = eq_sub
+                        label  = bq_lowshelf
+                        control = { "Freq" = 70.0 "Q" = 0.8 "Gain" = 6.0 }
+                    }
+                    {
+                        type   = builtin
+                        name   = eq_mud1
+                        label  = bq_peaking
+                        control = { "Freq" = 180.0 "Q" = 1.2 "Gain" = -1.0 }
+                    }
+                    {
+                        type   = builtin
+                        name   = eq_mud2
+                        label  = bq_peaking
+                        control = { "Freq" = 350.0 "Q" = 1.2 "Gain" = -0.5 }
+                    }
+                    {
+                        type   = builtin
+                        name   = eq_vocal
+                        label  = bq_peaking
+                        control = { "Freq" = 3000.0 "Q" = 1.0 "Gain" = -0.5 }
+                    }
+                    {
+                        type   = builtin
+                        name   = eq_air
+                        label  = bq_highshelf
+                        control = { "Freq" = 8000.0 "Q" = 0.7 "Gain" = -3.5 }
+                    }
+                ]
+                links = [
+                    { output = "eq_sub:Out"    input = "eq_mud1:In" }
+                    { output = "eq_mud1:Out"   input = "eq_mud2:In" }
+                    { output = "eq_mud2:Out"   input = "eq_vocal:In" }
+                    { output = "eq_vocal:Out"  input = "eq_air:In" }
+                ]
+            }
+            capture.props = {
+                node.name   = "jbl_hifi_sink"
+                media.class = Audio/Sink
+                audio.channels = 2
+                audio.position = [ FL FR ]
+            }
+            playback.props = {
+                node.name   = "jbl_hifi_out"
+                node.passive = true
+                target.object = "bluez_output.34_51_6F_35_02_71.a2dp-sink"
+                audio.channels = 2
+                audio.position = [ FL FR ]
+            }
+        }
+    }
+]

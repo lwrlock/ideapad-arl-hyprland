@@ -1,0 +1,58 @@
+window {
+    margin: 0px;
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    border-radius: 14px;
+    background-color: rgba(0, 0, 0, 0.92);
+    font-family: "Ubuntu", "Noto Sans", sans-serif;
+    font-size: 13px;
+}
+
+#input {
+    margin: 10px 10px 6px 10px;
+    padding: 8px 12px;
+    border: 1px solid rgba(56, 189, 248, 0.28);
+    border-radius: 9px;
+    outline: none;
+    box-shadow: none;
+    color: #ffffff;
+    background-color: rgba(12, 16, 26, 0.75);
+}
+
+#input:focus {
+    border-color: #38bdf8;
+    outline: none;
+    box-shadow: none;
+}
+
+#inner-box {
+    margin: 2px 8px 8px 8px;
+    background-color: transparent;
+}
+
+#outer-box {
+    margin: 0px;
+    background-color: transparent;
+}
+
+#scroll {
+    margin: 0px;
+}
+
+#text {
+    margin: 3px 8px;
+    color: #cbd5e1;
+}
+
+#entry {
+    padding: 5px 8px;
+    border-radius: 8px;
+}
+
+#entry:selected {
+    background-color: rgba(56, 189, 248, 0.20);
+}
+
+#entry:selected #text {
+    color: #ffffff;
+    font-weight: 600;
+}

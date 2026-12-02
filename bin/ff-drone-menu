@@ -1,0 +1,139 @@
+#!/usr/bin/python3
+"""Unified Floating Glass Launcher for QGroundControl, ArduPilot SITL & Gazebo (Super+G)."""
+import os
+import subprocess
+import gi
+
+gi.require_version('Gtk', '3.0')
+gi.require_version('Gdk', '3.0')
+gi.require_version('GtkLayerShell', '0.1')
+from gi.repository import Gdk, Gtk, GtkLayerShell
+
+CSS = b"""
+window, .background {
+    background-color: transparent;
+}
+.drone-box {
+    background-color: rgba(12, 16, 26, 0.90);
+    border: 1px solid rgba(122, 162, 247, 0.35);
+    border-radius: 18px;
+    padding: 18px 20px;
+    color: #e2e8f0;
+}
+.title {
+    font-family: "JetBrains Mono";
+    font-weight: bold;
+    font-size: 14px;
+    color: #7aa2f7;
+    margin-bottom: 6px;
+}
+button.d-btn {
+    background-image: none;
+    box-shadow: none;
+    background-color: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    border-radius: 11px;
+    padding: 10px 14px;
+    color: #f1f5f9;
+    font-family: "JetBrains Mono";
+    font-size: 12px;
+    transition: all 140ms ease-out;
+}
+button.d-btn:hover {
+    background-color: rgba(122, 162, 247, 0.25);
+    border-color: #7aa2f7;
+    color: #ffffff;
+}
+button.danger-btn:hover {
+    background-color: rgba(247, 118, 142, 0.25);
+    border-color: #f7768e;
+    color: #f7768e;
+}
+"""
+
+
+def launch(cmd: str):
+    subprocess.Popen(["bash", "-lc", f"nohup {cmd} >/dev/null 2>&1 &"],
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    Gtk.main_quit()
+
+
+class DroneMenu(Gtk.Window):
+    def __init__(self):
+        super().__init__(type=Gtk.WindowType.TOPLEVEL)
+        GtkLayerShell.init_for_window(self)
+        GtkLayerShell.set_layer(self, GtkLayerShell.Layer.OVERLAY)
+        GtkLayerShell.set_keyboard_mode(self, GtkLayerShell.KeyboardMode.ON_DEMAND)
+
+        screen = self.get_screen()
+        visual = screen.get_rgba_visual()
+        if visual:
+            self.set_visual(visual)
+        self.set_app_paintable(True)
+
+        prov = Gtk.CssProvider()
+        prov.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_screen(screen, prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        self.connect("key-press-event", lambda _w, ev: Gtk.main_quit() if ev.keyval == Gdk.KEY_Escape else None)
+
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        box.get_style_context().add_class("drone-box")
+        box.set_size_request(380, -1)
+        self.add(box)
+
+        hdr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        tl = Gtk.Label(label="✈  OAT Drone & Simülasyon (Super+G)")
+        tl.get_style_context().add_class("title")
+        tl.set_xalign(0)
+        cb = Gtk.Button(label="×")
+        cb.get_style_context().add_class("d-btn")
+        cb.connect("clicked", lambda *_: Gtk.main_quit())
+        hdr.pack_start(tl, True, True, 0)
+        hdr.pack_end(cb, False, False, 0)
+        box.pack_start(hdr, False, False, 0)
+
+        items = [
+            ("🛰  QGroundControl (Yer Kontrol)", "QT_QPA_PLATFORM=xcb QT_SCALE_FACTOR=1.15 /home/furkan/Applications/QGroundControl.AppImage"),
+            ("🚁  ArduPilot 3B Simülatör (Gazebo + SITL)", "QT_QPA_PLATFORM=xcb /home/furkan/.local/bin/kitty -e /usr/local/bin/sitl-3d"),
+            ("⚡  Tam Paket (Gazebo SITL + QGroundControl)", "QT_QPA_PLATFORM=xcb /home/furkan/.local/bin/kitty -e /usr/local/bin/sitl-3d & sleep 2 && QT_QPA_PLATFORM=xcb QT_SCALE_FACTOR=1.15 /home/furkan/Applications/QGroundControl.AppImage"),
+            ("🌍  Sadece Gazebo 3D", "QT_QPA_PLATFORM=xcb gazebo"),
+            ("📂  ArduPilot Proje Klasörü", "nautilus /home/furkan/ardupilot"),
+        ]
+        for label, cmd in items:
+            b = Gtk.Button()
+            b.get_style_context().add_class("d-btn")
+            l = Gtk.Label(label=label)
+            l.set_xalign(0)
+            b.add(l)
+            b.connect("clicked", lambda _b, c=cmd: launch(c))
+            box.pack_start(b, False, False, 0)
+
+        stop_b = Gtk.Button()
+        stop_b.get_style_context().add_class("d-btn")
+        stop_b.get_style_context().add_class("danger-btn")
+        sl = Gtk.Label(label="⛔  Tüm Simülasyonları / QGC Durdur")
+        sl.set_xalign(0)
+        stop_b.add(sl)
+        stop_b.connect("clicked", lambda *_: launch("pkill -f 'QGroundControl|gzserver|gzclient|arducopter|mavproxy|sitl-3d' || true"))
+        box.pack_start(stop_b, False, False, 0)
+
+        self.show_all()
+
+
+if __name__ == "__main__":
+    my_pid = os.getpid()
+    pids = subprocess.run(
+        ["pgrep", "-f", "^/usr/bin/python3 /home/furkan/.local/bin/ff-drone-menu"],
+        capture_output=True, text=True
+    ).stdout.split()
+    others = [int(p) for p in pids if p.isdigit() and int(p) != my_pid]
+    if others:
+        for pid in others:
+            try:
+                os.kill(pid, 15)
+            except ProcessLookupError:
+                pass
+        raise SystemExit(0)
+    win = DroneMenu()
+    win.connect("destroy", Gtk.main_quit)
+    Gtk.main()

@@ -1,0 +1,251 @@
+#!/usr/bin/python3
+"""Clean OLED Audio Quick-Mixer replacing pavucontrol (auto-moves active streams)."""
+import json
+import os
+import re
+import signal
+import subprocess
+import sys
+
+import gi
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+gi.require_version("GtkLayerShell", "0.1")
+from gi.repository import Gdk, Gtk, GtkLayerShell  # noqa: E402
+
+CSS = b"""
+window { background-color: transparent; }
+.card {
+    background-color: #050507;
+    border: 1px solid #27272a;
+    border-radius: 14px;
+    padding: 14px;
+}
+.title { color: #f8fafc; font-weight: 700; font-size: 13px; }
+.section { color: #64748b; font-weight: 700; font-size: 10px; letter-spacing: 0.7px; margin-top: 6px; }
+.pill {
+    background-color: #0f1117;
+    color: #cbd5e1;
+    border: 1px solid #1e293b;
+    border-radius: 9px;
+    padding: 7px 11px;
+    font-size: 12px;
+}
+.pill:hover { background-color: #161b26; border-color: #3f3f46; }
+.active-pill {
+    background-color: #18181b;
+    color: #f8fafc;
+    border: 1px solid #52525b;
+    font-weight: 600;
+}
+scale trough { background-color: #18181b; min-height: 6px; border-radius: 99px; }
+scale highlight { background-color: #e4e4e7; border-radius: 99px; }
+scale slider { background-color: #ffffff; min-width: 14px; min-height: 14px; border-radius: 99px; }
+"""
+
+
+def run(cmd: list[str]) -> str:
+    env = os.environ.copy()
+    env["LC_ALL"] = "C"
+    return subprocess.run(cmd, capture_output=True, text=True, env=env).stdout
+
+
+def friendly_sink_name(name: str, desc: str) -> str | None:
+    if name == "jbl_hifi_sink":
+        return "  JBL Tune 730BT (Pure Bass)"
+    if "bluez_output" in name:
+        return f"  {desc or 'Bluetooth Kulaklık'}"
+    if "sofhdadsp__sink" in name:
+        return "  Hoparlör (Dahili)"
+    if "sofhdadsp_" in name:
+        return None  # hide unused secondary HDMI/DSP nodes
+    if "usb" in name.lower():
+        return f"󰓃  {desc or 'USB Ses'}"
+    return desc or name
+
+
+def get_sinks() -> tuple[str, list[tuple[str, str]]]:
+    default = run(["pactl", "get-default-sink"]).strip()
+    raw = run(["pactl", "-f", "json", "list", "sinks"])
+    out = []
+    try:
+        for s in json.loads(raw):
+            name = s.get("name", "")
+            desc = (s.get("description") or "").strip()
+            lbl = friendly_sink_name(name, desc)
+            if lbl:
+                out.append((name, lbl))
+    except Exception:
+        pass
+    return default, out
+
+
+def get_sink_vol_mute(sink: str = "@DEFAULT_SINK@") -> tuple[int, bool]:
+    vout = run(["pactl", "get-sink-volume", sink])
+    m = re.search(r"(\d+)%", vout)
+    vol = int(m.group(1)) if m else 50
+    mout = run(["pactl", "get-sink-mute", sink])
+    muted = "yes" in mout.lower()
+    return min(100, vol), muted
+
+
+def get_mic_muted() -> bool:
+    return "yes" in run(["pactl", "get-source-mute", "@DEFAULT_SOURCE@"]).lower()
+
+
+def get_app_streams() -> list[tuple[str, str, int]]:
+    raw = run(["pactl", "-f", "json", "list", "sink-inputs"])
+    apps = []
+    try:
+        for inp in json.loads(raw):
+            props = inp.get("properties") or {}
+            app = props.get("application.name") or props.get("node.name") or ""
+            if not app or "filter-chain" in app.lower():
+                continue
+            idx = str(inp.get("index"))
+            vol_d = inp.get("volume") or {}
+            pct = 100
+            for ch in vol_d.values():
+                if isinstance(ch, dict) and "value_percent" in ch:
+                    pct = int(ch["value_percent"].rstrip("%"))
+                    break
+            apps.append((idx, app[:24], min(100, pct)))
+    except Exception:
+        pass
+    return apps
+
+
+class AudioPopup(Gtk.Window):
+    def __init__(self):
+        super().__init__(type=Gtk.WindowType.TOPLEVEL)
+        self.set_decorated(False)
+        self.set_resizable(False)
+        self.set_default_size(320, 10)
+
+        GtkLayerShell.init_for_window(self)
+        GtkLayerShell.set_layer(self, GtkLayerShell.Layer.OVERLAY)
+        GtkLayerShell.set_anchor(self, GtkLayerShell.Edge.TOP, True)
+        GtkLayerShell.set_anchor(self, GtkLayerShell.Edge.RIGHT, True)
+        GtkLayerShell.set_margin(self, GtkLayerShell.Edge.TOP, 56)
+        GtkLayerShell.set_margin(self, GtkLayerShell.Edge.RIGHT, 20)
+        GtkLayerShell.set_keyboard_mode(self, GtkLayerShell.KeyboardMode.ON_DEMAND)
+
+        prov = Gtk.CssProvider()
+        prov.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+        self.connect("key-press-event", lambda _w, e: Gtk.main_quit() if e.keyval == Gdk.KEY_Escape else None)
+
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        card.get_style_context().add_class("card")
+        self.add(card)
+
+        hdr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        t = Gtk.Label(label="Ses Kontrolü")
+        t.get_style_context().add_class("title")
+        t.set_xalign(0)
+        hdr.pack_start(t, True, True, 0)
+
+        cls_btn = Gtk.Button(label="✕")
+        cls_btn.get_style_context().add_class("pill")
+        cls_btn.connect("clicked", lambda *_: Gtk.main_quit())
+        hdr.pack_end(cls_btn, False, False, 0)
+
+        self.mic_btn = Gtk.Button(label=" Mic" if not get_mic_muted() else " Mic Kapalı")
+        self.mic_btn.get_style_context().add_class("pill")
+        self.mic_btn.connect("clicked", self._toggle_mic)
+        hdr.pack_end(self.mic_btn, False, False, 0)
+        card.pack_start(hdr, False, False, 0)
+
+        vol, muted = get_sink_vol_mute()
+        vrow = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        self.mute_btn = Gtk.Button(label="" if muted else "")
+        self.mute_btn.get_style_context().add_class("pill")
+        self.mute_btn.connect("clicked", self._toggle_mute)
+        vrow.pack_start(self.mute_btn, False, False, 0)
+
+        self.master_sc = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 2)
+        self.master_sc.set_draw_value(True)
+        self.master_sc.set_value_pos(Gtk.PositionType.RIGHT)
+        self.master_sc.set_value(vol)
+        self.master_sc.connect("value-changed", self._on_master_vol)
+        vrow.pack_start(self.master_sc, True, True, 0)
+        card.pack_start(vrow, False, False, 0)
+
+        sec_out = Gtk.Label(label="ÇIKIŞ AYGITI")
+        sec_out.get_style_context().add_class("section")
+        sec_out.set_xalign(0)
+        card.pack_start(sec_out, False, False, 0)
+
+        default_sink, sinks = get_sinks()
+        self.sink_btns: dict[str, Gtk.Button] = {}
+        for sname, lbl in sinks:
+            b = Gtk.Button(label=lbl)
+            b.get_style_context().add_class("pill")
+            if sname == default_sink:
+                b.get_style_context().add_class("active-pill")
+            b.connect("clicked", self._select_sink, sname)
+            card.pack_start(b, False, False, 0)
+            self.sink_btns[sname] = b
+
+        apps = get_app_streams()
+        if apps:
+            sec_apps = Gtk.Label(label="UYGULAMALAR")
+            sec_apps.get_style_context().add_class("section")
+            sec_apps.set_xalign(0)
+            card.pack_start(sec_apps, False, False, 0)
+            for idx, app_name, apct in apps:
+                arow = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+                albl = Gtk.Label(label=app_name)
+                albl.set_xalign(0)
+                albl.set_size_request(110, -1)
+                arow.pack_start(albl, False, False, 0)
+                asc = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 2)
+                asc.set_draw_value(False)
+                asc.set_value(apct)
+                asc.connect("value-changed", lambda s, i=idx: subprocess.Popen(["pactl", "set-sink-input-volume", i, f"{int(s.get_value())}%"]))
+                arow.pack_start(asc, True, True, 0)
+                card.pack_start(arow, False, False, 0)
+
+        self.show_all()
+
+    def _on_master_vol(self, s):
+        subprocess.Popen(["pactl", "set-sink-volume", "@DEFAULT_SINK@", f"{int(s.get_value())}%"])
+
+    def _toggle_mute(self, _b):
+        subprocess.run(["pactl", "set-sink-mute", "@DEFAULT_SINK@", "toggle"], check=False)
+        _, muted = get_sink_vol_mute()
+        self.mute_btn.set_label("" if muted else "")
+
+    def _toggle_mic(self, _b):
+        subprocess.run(["pactl", "set-source-mute", "@DEFAULT_SOURCE@", "toggle"], check=False)
+        self.mic_btn.set_label(" Mic Kapalı" if get_mic_muted() else " Mic")
+
+    def _select_sink(self, _b, target_sink: str):
+        subprocess.run(["pactl", "set-default-sink", target_sink], check=False)
+        subprocess.run(["pactl", "set-sink-mute", target_sink, "0"], check=False)
+        for line in run(["pactl", "list", "sink-inputs", "short"]).splitlines():
+            parts = line.split()
+            if parts:
+                subprocess.run(["pactl", "move-sink-input", parts[0], target_sink], check=False)
+        for sn, btn in self.sink_btns.items():
+            ctx = btn.get_style_context()
+            ctx.add_class("active-pill") if sn == target_sink else ctx.remove_class("active-pill")
+        vol, muted = get_sink_vol_mute(target_sink)
+        self.master_sc.set_value(vol)
+        self.mute_btn.set_label("" if muted else "")
+
+
+if __name__ == "__main__":
+    # Toggle if already running
+    me = os.getpid()
+    pids = [p for p in run(["pgrep", "-f", "^/usr/bin/python3 /home/furkan/.local/bin/ff-audio"]).split() if p.isdigit() and int(p) != me]
+    if pids:
+        for p in pids:
+            try:
+                os.kill(int(p), signal.SIGTERM)
+            except OSError:
+                pass
+        sys.exit(0)
+    AudioPopup()
+    Gtk.main()

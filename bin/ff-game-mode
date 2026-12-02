@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+dnd_active=$(makoctl mode 2>/dev/null | grep -cx "dnd" || true)
+if [ "$dnd_active" -eq 0 ]; then
+    makoctl mode -a dnd 2>/dev/null || true
+    powerprofilesctl set balanced 2>/dev/null || true
+    systemctl --user start gamemoded 2>/dev/null || true
+    notify-send -u low "Oyun / Odak Modu" "Sessiz Dengeli (32W/48W) + DND + GameMode aktif"
+else
+    makoctl mode -r dnd 2>/dev/null || true
+    notify-send -u low "Oyun / Odak Modu" "DND kapatıldı, bildirimler aktif"
+fi

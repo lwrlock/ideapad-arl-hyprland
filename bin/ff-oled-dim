@@ -1,0 +1,61 @@
+#!/usr/bin/python3
+"""Smooth OLED backlight fade-down / fade-restore helper for Sway."""
+import os
+import sys
+import time
+
+BRIGHT_PATH = "/sys/class/backlight/intel_backlight/brightness"
+MAX_PATH = "/sys/class/backlight/intel_backlight/max_brightness"
+SAVE_FILE = "/tmp/ff-saved-brightness"
+
+
+def read_int(path: str, default: int) -> int:
+    try:
+        return int(open(path).read().strip())
+    except Exception:
+        return default
+
+
+def write_bright(val: int) -> None:
+    try:
+        with open(BRIGHT_PATH, "w") as f:
+            f.write(str(val))
+    except Exception:
+        pass
+
+
+def smooth_fade(start: int, target: int, steps: int = 18, delay: float = 0.022) -> None:
+    if start == target:
+        return
+    for i in range(1, steps + 1):
+        val = int(round(start + (target - start) * (i / steps)))
+        write_bright(val)
+        time.sleep(delay)
+
+
+def main():
+    mode = sys.argv[1] if len(sys.argv) > 1 else ""
+    mx = max(1, read_int(MAX_PATH, 496))
+    cur = read_int(BRIGHT_PATH, mx // 2)
+    dim_target = max(5, int(round(mx * 0.03)))
+
+    if mode == "dim":
+        if cur <= dim_target + 4:
+            return
+        with open(SAVE_FILE, "w") as f:
+            f.write(str(cur))
+        smooth_fade(cur, dim_target, steps=20, delay=0.022)
+    elif mode == "restore":
+        if not os.path.exists(SAVE_FILE):
+            return
+        saved = read_int(SAVE_FILE, cur)
+        try:
+            os.remove(SAVE_FILE)
+        except Exception:
+            pass
+        if saved > cur:
+            smooth_fade(cur, saved, steps=12, delay=0.018)
+
+
+if __name__ == "__main__":
+    main()

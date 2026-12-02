@@ -1,0 +1,283 @@
+#!/usr/bin/python3
+"""Top-Left Desktop Clock + Interactive macOS-style CPU/GPU/RAM Telemetry Widget."""
+import datetime
+import glob
+import json
+import os
+import re
+import subprocess
+import gi
+
+gi.require_version('Gtk', '3.0')
+gi.require_version('Gdk', '3.0')
+gi.require_version('GtkLayerShell', '0.1')
+from gi.repository import Gdk, GLib, Gtk, GtkLayerShell
+
+CSS = b"""
+window, .background {
+    background-color: transparent;
+}
+.hero-box {
+    background-color: rgba(0, 0, 0, 0.72);
+    border: 1px solid rgba(56, 189, 248, 0.25);
+    border-radius: 18px;
+    padding: 16px 22px;
+}
+.clock-time {
+    font-family: "Ubuntu Light", "Ubuntu", sans-serif;
+    font-weight: 300;
+    font-size: 68px;
+    color: #ffffff;
+}
+.clock-date {
+    font-family: "Ubuntu", sans-serif;
+    font-weight: 500;
+    font-size: 15px;
+    color: #38bdf8;
+    margin-bottom: 10px;
+}
+button.stat-btn {
+    background-image: none;
+    box-shadow: none;
+    background-color: transparent;
+    border: none;
+    border-radius: 8px;
+    padding: 4px 8px;
+    color: rgba(241, 245, 249, 0.92);
+    font-family: "Ubuntu", "Noto Sans", sans-serif;
+    font-size: 12px;
+    transition: all 140ms ease-out;
+}
+button.stat-btn:hover {
+    background-image: none;
+    background-color: rgba(122, 162, 247, 0.16);
+    color: #ffffff;
+}
+.proc-drawer {
+    background-color: rgba(15, 18, 28, 0.84);
+    border: 1px solid rgba(122, 162, 247, 0.28);
+    border-radius: 12px;
+    padding: 8px 10px;
+    margin-top: 4px;
+}
+.proc-hdr {
+    font-family: "JetBrains Mono";
+    font-weight: bold;
+    font-size: 11px;
+    color: #7aa2f7;
+    margin-bottom: 4px;
+}
+.proc-row {
+    font-family: "JetBrains Mono";
+    font-size: 11px;
+    color: #cbd5e1;
+}
+button.mini-btn {
+    background-color: rgba(255, 255, 255, 0.08);
+    border: none;
+    border-radius: 6px;
+    padding: 2px 7px;
+    font-family: "JetBrains Mono";
+    font-size: 10px;
+    color: #94a3b8;
+}
+button.mini-btn:hover {
+    background-color: rgba(247, 118, 142, 0.28);
+    color: #f7768e;
+}
+"""
+
+
+def find_hwmon_temp(target_name: str) -> int | None:
+    for h in sorted(glob.glob("/sys/class/hwmon/hwmon*")):
+        try:
+            if open(f"{h}/name").read().strip() == target_name:
+                return int(open(f"{h}/temp1_input").read().strip()) // 1000
+        except Exception:
+            pass
+    return None
+
+
+def get_cpu_pct(prev: list[int]) -> tuple[float, list[int]]:
+    try:
+        vals = [int(x) for x in open("/proc/stat").readline().split()[1:8]]
+        idle = vals[3] + vals[4]
+        tot = sum(vals)
+        if not prev:
+            return 0.0, [idle, tot]
+        di = idle - prev[0]
+        dt = max(1, tot - prev[1])
+        return max(0.0, min(100.0, 100.0 * (dt - di) / dt)), [idle, tot]
+    except Exception:
+        return 0.0, prev
+
+
+def get_gpu_mhz() -> int:
+    try:
+        return int(open("/sys/class/drm/card0/device/tile0/gt0/freq0/act_freq").read().strip())
+    except Exception:
+        return 0
+
+
+def get_top_procs(mode: str) -> list[tuple[str, str, str]]:
+    sort_key = "-pcpu" if mode == "cpu" else "-rss"
+    out = subprocess.check_output(["ps", "-eo", "pid,pcpu,rss,comm", f"--sort={sort_key}"], text=True)
+    rows = []
+    for line in out.splitlines()[1:7]:
+        parts = line.split(None, 3)
+        if len(parts) < 4:
+            continue
+        pid, cpu, rss_kb, comm = parts
+        val = f"{float(cpu):4.1f}%" if mode == "cpu" else f"{int(rss_kb)//1024:4d} MB"
+        rows.append((pid, val, comm[:18]))
+    return rows
+
+
+class LeftInteractiveHero(Gtk.Window):
+    def __init__(self):
+        super().__init__(type=Gtk.WindowType.TOPLEVEL)
+        GtkLayerShell.init_for_window(self)
+        GtkLayerShell.set_layer(self, GtkLayerShell.Layer.BOTTOM)
+        GtkLayerShell.set_anchor(self, GtkLayerShell.Edge.TOP, True)
+        GtkLayerShell.set_anchor(self, GtkLayerShell.Edge.LEFT, True)
+        GtkLayerShell.set_margin(self, GtkLayerShell.Edge.TOP, 48)
+        GtkLayerShell.set_margin(self, GtkLayerShell.Edge.LEFT, 24)
+
+        screen = self.get_screen()
+        visual = screen.get_rgba_visual()
+        if visual:
+            self.set_visual(visual)
+        self.set_app_paintable(True)
+
+        prov = Gtk.CssProvider()
+        prov.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_screen(screen, prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+        self.prev_stat = []
+        self.drawer_mode: str | None = None
+
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        card.get_style_context().add_class("hero-box")
+        card.set_size_request(310, -1)
+        self.add(card)
+
+        self.time_lbl = Gtk.Label()
+        self.time_lbl.get_style_context().add_class("clock-time")
+        self.time_lbl.set_xalign(0)
+        self.date_lbl = Gtk.Label()
+        self.date_lbl.get_style_context().add_class("clock-date")
+        self.date_lbl.set_xalign(0)
+        card.pack_start(self.time_lbl, False, False, 0)
+        card.pack_start(self.date_lbl, False, False, 0)
+
+        self.btn_cpu = self._make_stat_btn(card, lambda *_: self.toggle_drawer("cpu"))
+        self.btn_gpu = self._make_stat_btn(card, lambda *_: subprocess.Popen(["bash", "-lc", "nohup /home/furkan/.local/bin/kitty -e btop >/dev/null 2>&1 &"]))
+        self.btn_ram = self._make_stat_btn(card, lambda *_: self.toggle_drawer("ram"))
+        self.btn_bat = self._make_stat_btn(card, lambda *_: subprocess.Popen(["bash", "-lc", "nohup /home/furkan/.local/bin/ff-panel >/dev/null 2>&1 &"]))
+
+        self.drawer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        self.drawer.get_style_context().add_class("proc-drawer")
+        card.pack_start(self.drawer, False, False, 0)
+
+        self.update_all()
+        GLib.timeout_add(5000, self.update_all)
+        self.show_all()
+        self.drawer.hide()
+
+    def _make_stat_btn(self, parent, cb):
+        b = Gtk.Button()
+        b.get_style_context().add_class("stat-btn")
+        lbl = Gtk.Label()
+        lbl.set_xalign(0)
+        b.add(lbl)
+        b.connect("clicked", cb)
+        parent.pack_start(b, False, False, 0)
+        return lbl
+
+    def toggle_drawer(self, mode: str):
+        if self.drawer_mode == mode:
+            self.drawer_mode = None
+            self.drawer.hide()
+        else:
+            self.drawer_mode = mode
+            self._populate_drawer()
+            self.drawer.show_all()
+
+    def _populate_drawer(self):
+        for ch in self.drawer.get_children():
+            self.drawer.remove(ch)
+        if not self.drawer_mode:
+            return
+        hdr_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        title = "En Çok CPU Kullananlar" if self.drawer_mode == "cpu" else "En Çok RAM Kullananlar"
+        hl = Gtk.Label(label=title)
+        hl.get_style_context().add_class("proc-hdr")
+        hl.set_xalign(0)
+        hb = Gtk.Button(label="btop")
+        hb.get_style_context().add_class("mini-btn")
+        hb.connect("clicked", lambda *_: subprocess.Popen(["bash", "-lc", "nohup /home/furkan/.local/bin/kitty -e btop >/dev/null 2>&1 &"]))
+        hdr_box.pack_start(hl, True, True, 0)
+        hdr_box.pack_end(hb, False, False, 0)
+        self.drawer.pack_start(hdr_box, False, False, 0)
+
+        for pid, val, comm in get_top_procs(self.drawer_mode):
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+            rl = Gtk.Label(label=f"{val}  {comm}")
+            rl.get_style_context().add_class("proc-row")
+            rl.set_xalign(0)
+            kb = Gtk.Button(label="×")
+            kb.get_style_context().add_class("mini-btn")
+            kb.set_tooltip_text(f"Sonlandır (PID {pid})")
+            kb.connect("clicked", lambda _b, p=int(pid): (os.kill(p, 15), GLib.timeout_add(400, lambda: (self._populate_drawer(), self.drawer.show_all(), False)[-1])))
+            row.pack_start(rl, True, True, 0)
+            row.pack_end(kb, False, False, 0)
+            self.drawer.pack_start(row, False, False, 0)
+
+    def update_all(self) -> bool:
+        now = datetime.datetime.now()
+        days = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"]
+        months = ["", "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
+                  "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"]
+        self.time_lbl.set_text(now.strftime("%H:%M"))
+        self.date_lbl.set_text(f"{now.day} {months[now.month]} {days[now.weekday()]}")
+
+        cpu_pct, self.prev_stat = get_cpu_pct(self.prev_stat)
+        pkg_temp = find_hwmon_temp("coretemp")
+        nvme_temp = find_hwmon_temp("nvme")
+        gpu_mhz = get_gpu_mhz()
+
+        try:
+            meminfo = open("/proc/meminfo").read()
+            tot = int(re.search(r"MemTotal:\s+(\d+)", meminfo).group(1))
+            avail = int(re.search(r"MemAvailable:\s+(\d+)", meminfo).group(1))
+            ram_u = (tot - avail) / 1048576.0
+            ram_t = tot / 1048576.0
+            ram_p = 100.0 * ram_u / max(1.0, ram_t)
+        except Exception:
+            ram_u, ram_t, ram_p = 0.0, 32.0, 0.0
+
+        try:
+            bat_dirs = sorted(glob.glob("/sys/class/power_supply/BAT*"))
+            cap = open(f"{bat_dirs[0]}/capacity").read().strip()
+            pw = int(open(f"{bat_dirs[0]}/power_now").read().strip()) / 1e6
+            bat_str = f"Pil %{cap} ({pw:.1f}W)"
+        except Exception:
+            bat_str = "AC"
+
+        t_str = f"{pkg_temp}°C" if pkg_temp is not None else "—"
+        n_str = f"  •  SSD {nvme_temp}°C" if nvme_temp is not None else ""
+        self.btn_cpu.set_text(f" CPU   {cpu_pct:4.1f}%  •  {t_str}   ▾")
+        self.btn_gpu.set_text(f"󰢮 GPU   Arc 140T  •  {gpu_mhz} MHz  •  {t_str}")
+        self.btn_ram.set_text(f" RAM   {ram_u:.1f} / {ram_t:.0f} GB ({ram_p:.0f}%)   ▾")
+        self.btn_bat.set_text(f" {bat_str}{n_str}  •  Menü ▸")
+
+        if self.drawer_mode:
+            self._populate_drawer()
+            self.drawer.show_all()
+        return True
+
+
+if __name__ == "__main__":
+    win = LeftInteractiveHero()
+    win.connect("destroy", Gtk.main_quit)
+    Gtk.main()

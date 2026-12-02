@@ -1,0 +1,46 @@
+#!/bin/sh
+GPU_BASE=/snap/spotify/current/gpu-2404
+GNOME_BASE=/snap/spotify/current/gnome-platform
+APP_BASE=/snap/spotify/current/usr
+
+exec bwrap \
+  --ro-bind /snap/core24/current / \
+  --tmpfs /home \
+  --tmpfs /snap \
+  --dev-bind /dev /dev \
+  --proc /proc \
+  --bind /tmp /tmp \
+  --bind /run /run \
+  --ro-bind /etc /etc \
+  --ro-bind /sys /sys \
+  --bind /home/furkan /home/furkan \
+  --ro-bind /snap/spotify/current/usr "$APP_BASE" \
+  --ro-bind /home/furkan/.local/share/spotify-app/Apps "$APP_BASE/share/spotify/Apps" \
+  --ro-bind /snap/gnome-46-2404/current "$GNOME_BASE" \
+  --ro-bind /snap/mesa-2404/current "$GPU_BASE" \
+  --ro-bind /usr/share/icons /snap/spotify/current/share-host/icons \
+  --ro-bind /usr/share/themes /snap/spotify/current/share-host/themes \
+  --setenv XCURSOR_PATH /snap/spotify/current/share-host/icons \
+  --setenv XCURSOR_SIZE 24 \
+  --setenv XCURSOR_THEME Yaru \
+  --setenv GTK_THEME Yaru-dark \
+  --setenv LD_LIBRARY_PATH "$APP_BASE/share/spotify:$APP_BASE/lib/x86_64-linux-gnu:$GNOME_BASE/usr/lib/x86_64-linux-gnu:$GNOME_BASE/usr/lib/x86_64-linux-gnu/pulseaudio:$GNOME_BASE/lib/x86_64-linux-gnu:$GPU_BASE/usr/lib/x86_64-linux-gnu:$GPU_BASE/usr/lib/x86_64-linux-gnu/dri:/lib/x86_64-linux-gnu:/usr/lib/x86_64-linux-gnu" \
+  --setenv GBM_BACKENDS_PATH "$GPU_BASE/usr/lib/x86_64-linux-gnu/gbm" \
+  --setenv LIBGL_DRIVERS_PATH "$GPU_BASE/usr/lib/x86_64-linux-gnu/dri" \
+  --setenv LIBVA_DRIVERS_PATH "$GPU_BASE/usr/lib/x86_64-linux-gnu/dri" \
+  --setenv __EGL_VENDOR_LIBRARY_DIRS "$GPU_BASE/usr/share/glvnd/egl_vendor.d" \
+  --setenv DRIRC_CONFIGDIR "$GPU_BASE/drirc.d" \
+  --setenv XDG_DATA_DIRS "/snap/spotify/current/share-host:$GNOME_BASE/usr/share:$GPU_BASE/usr/share:/usr/share" \
+  --setenv FONTCONFIG_PATH /etc/fonts \
+  "$APP_BASE/share/spotify/spotify" \
+  --no-sandbox \
+  --user-data-dir=/home/furkan/snap/spotify/common/.cache/spotify \
+  --enable-gpu-rasterization \
+  --enable-zero-copy \
+  --enable-features=CanvasOopRasterization,VaapiVideoDecodeLinuxGL \
+  --ozone-platform=x11 \
+  --audio-api=pulseaudio \
+  --force-device-scale-factor=2 \
+  --ignore-gpu-blocklist \
+  --disable-logging \
+  "$@"

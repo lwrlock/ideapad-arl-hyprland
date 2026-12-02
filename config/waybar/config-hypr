@@ -1,0 +1,76 @@
+{
+    "layer": "top",
+    "position": "top",
+    "height": 44,
+    "margin-top": 8,
+    "margin-left": 20,
+    "margin-right": 20,
+    "modules-left": [
+        "custom/hypr-ws",
+        "custom/win-min",
+        "custom/win-max",
+        "custom/win-close",
+        "custom/hypr-win"
+    ],
+    "modules-right": [
+        "pulseaudio",
+        "network",
+        "battery",
+        "tray",
+        "custom/menu"
+    ],
+    "custom/hypr-ws": {
+        "exec": "hyprctl activeworkspace -j 2>/dev/null | python3 -c 'import sys,json; print(json.load(sys.stdin).get(\"id\",1))'",
+        "interval": 1,
+        "on-click": "hyprctl dispatch workspace 1",
+        "on-scroll-up": "hyprctl dispatch workspace e-1",
+        "on-scroll-down": "hyprctl dispatch workspace e+1"
+    },
+    "custom/hypr-win": {
+        "exec": "hyprctl activewindow -j 2>/dev/null | python3 -c 'import sys,json; t=json.load(sys.stdin).get(\"title\",\"\"); print(t[:32]+\"…\" if len(t)>32 else t)'",
+        "interval": 1
+    },
+    "custom/win-min": {
+        "format": "−",
+        "tooltip": false,
+        "on-click": "/home/furkan/.local/bin/ff-win-action min",
+        "on-click-right": "/home/furkan/.local/bin/ff-win-action restore"
+    },
+    "custom/win-max": {
+        "format": "□",
+        "tooltip": false,
+        "on-click": "/home/furkan/.local/bin/ff-win-action max"
+    },
+    "custom/win-close": {
+        "format": "×",
+        "tooltip": false,
+        "on-click": "/home/furkan/.local/bin/ff-win-action close"
+    },
+    "pulseaudio": {
+        "format": "  {volume}%",
+        "format-muted": "  Muted",
+        "on-click": "/home/furkan/.local/bin/ff-audio &"
+    },
+    "network": {
+        "interval": 5,
+        "format-wifi": "  {essid}",
+        "format-ethernet": "󰈀  {ifname}",
+        "format-disconnected": "󰖪  Offline",
+        "on-click": "/home/furkan/.local/bin/ff-panel &"
+    },
+    "battery": {
+        "interval": 5,
+        "format": "{icon}  {capacity}% ({power:.1f}W)",
+        "format-charging": "  {capacity}% ({power:.1f}W)",
+        "format-icons": ["", "", "", "", ""]
+    },
+    "tray": {
+        "icon-size": 15,
+        "spacing": 8
+    },
+    "custom/menu": {
+        "format": "⚙ Menü",
+        "tooltip": false,
+        "on-click": "/home/furkan/.local/bin/ff-panel &"
+    }
+}

@@ -1,0 +1,81 @@
+#!/usr/bin/python3
+"""Zero-stutter instant Sway window control helper for Waybar buttons."""
+import glob
+import json
+import os
+import subprocess
+import sys
+
+
+def get_sock() -> str | None:
+    sock = os.environ.get("SWAYSOCK")
+    if sock and os.path.exists(sock):
+        return sock
+    socks = sorted(glob.glob(f"/run/user/{os.getuid()}/sway-ipc.*.sock"))
+    return socks[-1] if socks else None
+
+
+def sway(*args: str) -> str:
+    sock = get_sock()
+    cmd = ["swaymsg"] + (["-s", sock] if sock else []) + list(args)
+    return subprocess.check_output(cmd, text=True, timeout=1.0)
+
+
+def get_focused_node() -> dict | None:
+    try:
+        tree = json.loads(sway("-t", "get_tree"))
+    except Exception:
+        return None
+
+    def walk(node):
+        if node.get("focused") and node.get("type") in ("con", "floating_con"):
+            return node
+        for ch in node.get("nodes", []) + node.get("floating_nodes", []):
+            res = walk(ch)
+            if res is not None:
+                return res
+        return None
+
+    return walk(tree)
+
+
+def main():
+    action = sys.argv[1] if len(sys.argv) > 1 else ""
+    if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+        if action == "min":
+            subprocess.run(["hyprctl", "dispatch", "movetoworkspacesilent", "special:scratch"], check=False)
+        elif action == "restore":
+            subprocess.run(["hyprctl", "dispatch", "togglespecialworkspace", "scratch"], check=False)
+        elif action == "max":
+            subprocess.run(["hyprctl", "dispatch", "fullscreen", "1"], check=False)
+        elif action == "fullscreen":
+            subprocess.run(["hyprctl", "dispatch", "fullscreen", "0"], check=False)
+        elif action == "close":
+            subprocess.run(["hyprctl", "dispatch", "killactive"], check=False)
+        return
+    node = get_focused_node()
+    cid = node.get("id") if node else None
+    target = [f"[con_id={cid}]"] if cid is not None else []
+
+    if action == "min":
+        if cid is not None:
+            sway(*target, "move", "scratchpad")
+        else:
+            sway("scratchpad", "show")
+    elif action == "restore":
+        sway("scratchpad", "show", ";", "floating", "disable")
+    elif action == "max":
+        if node and node.get("fullscreen_mode", 0) != 0:
+            sway(*target, "fullscreen", "disable")
+        elif node and node.get("type") == "floating_con":
+            sway(*target, "floating", "disable")
+        elif cid is not None:
+            sway(*target, "floating", "enable", ";", *target, "resize", "set", "1120", "720", ";", *target, "move", "position", "center")
+    elif action == "fullscreen":
+        sway(*target, "fullscreen", "toggle")
+    elif action == "close":
+        sway(*target, "kill")
+
+
+if __name__ == "__main__":
+    main()

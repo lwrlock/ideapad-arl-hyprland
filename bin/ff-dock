@@ -1,0 +1,451 @@
+#!/usr/bin/python3
+"""120Hz VSync Damped-Spring Physics Auto-Hide Glass Dock with Dynamic Running Apps."""
+import json
+import math
+import os
+import subprocess
+import gi
+
+gi.require_version('Gtk', '3.0')
+gi.require_version('Gdk', '3.0')
+gi.require_version('GtkLayerShell', '0.1')
+from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, GtkLayerShell
+import cairo
+
+PINNED = [
+    ("Spotlight", ["system-search", "edit-find", "view-app-grid-symbolic"], "pkill -x wofi || wofi --show drun", None),
+    ("Kitty", ["kitty", "utilities-terminal"], "/home/furkan/.local/bin/kitty", "kitty"),
+    ("Firefox", ["firefox", "web-browser"], "firefox", "firefox"),
+    ("Antigravity", ["/home/furkan/.local/share/icons/antigravity.svg", "antigravity", "applications-development"], "antigravity", "antigravity"),
+    ("Dosyalar", ["org.gnome.Nautilus", "system-file-manager", "folder"], "nautilus", "org.gnome.Nautilus"),
+    ("Steam", ["steam", "applications-games"], "steam", "steam"),
+    ("Power", ["ff-power-manager", "preferences-system-power", "battery"], "ff-power-manager", "ff-power-manager"),
+    ("Ses", ["multimedia-volume-control", "audio-volume-high"], "pavucontrol", "pavucontrol"),
+]
+
+BASE_ICON = 42.0
+MAX_ICON = 58.0
+BASE_STEP = 54.0
+DOCK_W = 70.0
+LEFT_HEADROOM = 136.0
+WIN_W = int(DOCK_W + LEFT_HEADROOM + 10)
+PAD_Y = 16.0
+TRIGGER_W = 12
+
+
+def rounded_rect(cr, x, y, w, h, r):
+    r = min(r, w / 2.0, h / 2.0)
+    cr.new_sub_path()
+    cr.arc(x + w - r, y + r, r, -math.pi / 2, 0)
+    cr.arc(x + w - r, y + h - r, r, 0, math.pi / 2)
+    cr.arc(x + r, y + h - r, r, math.pi / 2, math.pi)
+    cr.arc(x + r, y + r, r, math.pi, 3 * math.pi / 2)
+    cr.close_path()
+
+
+def load_hidpi_surface(candidates: list[str], target_px: int = 108):
+    theme = Gtk.IconTheme.get_default()
+    for name in candidates + ["application-x-executable"]:
+        try:
+            if name.startswith("/") and os.path.exists(name):
+                pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(name, target_px, target_px, True)
+                return Gdk.cairo_surface_create_from_pixbuf(pb, 1, None)
+            if theme.has_icon(name):
+                pb = theme.load_icon_for_scale(name, 54, 2, Gtk.IconLookupFlags.FORCE_SIZE)
+                if pb:
+                    return Gdk.cairo_surface_create_from_pixbuf(pb, 1, None)
+        except Exception:
+            pass
+    return None
+
+
+def get_open_windows() -> list[tuple[str | int, str, str]]:
+    """Return list of (con_id_or_addr, app_key_lower, display_name)."""
+    if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+        try:
+            raw = subprocess.check_output(["hyprctl", "clients", "-j"], text=True, timeout=0.6)
+            clients = json.loads(raw)
+            out = []
+            for c in clients:
+                if not c.get("pid"):
+                    continue
+                key = (c.get("class") or c.get("initialClass") or "app").strip()
+                title = (c.get("title") or key).strip()
+                out.append((c.get("address", ""), key.lower(), key if len(key) <= 16 else title[:16]))
+            return out
+        except Exception:
+            return []
+    try:
+        raw = subprocess.check_output(["swaymsg", "-t", "get_tree"], text=True, timeout=0.6)
+        tree = json.loads(raw)
+    except Exception:
+        return []
+    out = []
+
+    def walk(node):
+        if node.get("type") in ("con", "floating_con") and node.get("pid") and not node.get("nodes"):
+            app_id = node.get("app_id") or ""
+            wclass = (node.get("window_properties") or {}).get("class") or ""
+            key = (app_id or wclass or "app").strip()
+            title = (node.get("name") or key).strip()
+            out.append((node.get("id"), key.lower(), key if len(key) <= 16 else title[:16]))
+        for ch in node.get("nodes", []) + node.get("floating_nodes", []):
+            walk(ch)
+
+    walk(tree)
+    return out
+
+
+def spring_step(pos: float, vel: float, target: float, stiffness: float, damping: float, dt: float) -> tuple[float, float, bool]:
+    force = (target - pos) * stiffness
+    vel = (vel + force * dt) * math.exp(-damping * dt)
+    pos += vel * dt
+    settled = abs(target - pos) < 0.002 and abs(vel) < 0.01
+    if settled:
+        return target, 0.0, True
+    return pos, vel, False
+
+
+class SpringGlassDock(Gtk.Window):
+    def __init__(self):
+        super().__init__(type=Gtk.WindowType.TOPLEVEL)
+        GtkLayerShell.init_for_window(self)
+        GtkLayerShell.set_layer(self, GtkLayerShell.Layer.OVERLAY)
+        GtkLayerShell.set_anchor(self, GtkLayerShell.Edge.RIGHT, True)
+        GtkLayerShell.set_margin(self, GtkLayerShell.Edge.RIGHT, 0)
+        GtkLayerShell.set_exclusive_zone(self, 0)
+
+        screen = self.get_screen()
+        visual = screen.get_rgba_visual()
+        if visual:
+            self.set_visual(visual)
+        self.set_app_paintable(True)
+
+        self.surface_cache: dict[str, object] = {}
+        self.items: list[tuple[str, object, str | None, str | None, int | None, bool]] = []
+        self.scales: list[float] = []
+        self.scale_vels: list[float] = []
+        self.lifts: list[float] = []
+        self.lift_vels: list[float] = []
+        self.glows: list[float] = []
+        self.last_dyn_sig: list[tuple[int, str]] = []
+
+        self.slide = 0.0
+        self.slide_vel = 0.0
+        self.target_slide = 0.0
+        self.hide_timer_id = 0
+        self.hover_idx = -1
+        self.pointer_inside = False
+        self.tick_id = 0
+        self.last_us = 0
+        self.win_h = int(len(PINNED) * BASE_STEP + PAD_Y * 2 + 24)
+
+        self.area = Gtk.DrawingArea()
+        self.area.add_events(
+            Gdk.EventMask.POINTER_MOTION_MASK
+            | Gdk.EventMask.ENTER_NOTIFY_MASK
+            | Gdk.EventMask.LEAVE_NOTIFY_MASK
+            | Gdk.EventMask.BUTTON_PRESS_MASK
+        )
+        self.area.connect("draw", self.on_draw)
+        self.area.connect("enter-notify-event", self.on_enter)
+        self.area.connect("motion-notify-event", self.on_motion)
+        self.area.connect("leave-notify-event", self.on_leave)
+        self.area.connect("button-press-event", self.on_click)
+        self.add(self.area)
+
+        self._rebuild_items(force=True)
+        self.show_all()
+        self._update_input_region(open_mode=False)
+        GLib.timeout_add(1500, self.refresh_running)
+
+    def _get_surface(self, cands: list[str]):
+        k = "|".join(cands)
+        if k not in self.surface_cache:
+            self.surface_cache[k] = load_hidpi_surface(cands)
+        return self.surface_cache[k]
+
+    def _rebuild_items(self, force: bool = False) -> bool:
+        open_wins = get_open_windows()
+        pinned_keys = [m.lower() for _, _, _, m in PINNED if m]
+
+        new_items = []
+        for lbl, cands, cmd, match_id in PINNED:
+            is_on = bool(match_id and any(match_id.lower() in k for _, k, _ in open_wins))
+            new_items.append((lbl, self._get_surface(cands), cmd, match_id, None, is_on))
+
+        dyn_wins = []
+        seen_dyn = set()
+        for cid, key, title in open_wins:
+            if any(pk in key for pk in pinned_keys):
+                continue
+            if key in seen_dyn:
+                continue
+            seen_dyn.add(key)
+            cands = [key, key.replace(" ", "-"), key.split(".")[0], "application-x-executable"]
+            dyn_wins.append((cid, key, title, cands))
+
+        sig = [(cid, key) for cid, key, _, _ in dyn_wins]
+        if not force and sig == self.last_dyn_sig and len(new_items) + len(dyn_wins) == len(self.items):
+            changed = False
+            for idx, item in enumerate(new_items):
+                if self.items[idx][5] != item[5]:
+                    self.items[idx] = item
+                    changed = True
+            return changed
+
+        self.last_dyn_sig = sig
+        for cid, key, title, cands in dyn_wins:
+            new_items.append((title, self._get_surface(cands), None, key, cid, True))
+
+        self.items = new_items
+        n = len(self.items)
+        self.scales = [1.0] * n
+        self.scale_vels = [0.0] * n
+        self.lifts = [0.0] * n
+        self.lift_vels = [0.0] * n
+        self.glows = [0.0] * n
+        self.win_h = int(n * BASE_STEP + PAD_Y * 2 + 24)
+        self.set_size_request(WIN_W, self.win_h)
+        self.area.set_size_request(WIN_W, self.win_h)
+        self.resize(WIN_W, self.win_h)
+        self._update_input_region(open_mode=(self.target_slide > 0.5))
+        return True
+
+    def _update_input_region(self, open_mode: bool):
+        gdk_win = self.get_window()
+        if not gdk_win:
+            return
+        if open_mode:
+            x = int(LEFT_HEADROOM - 24)
+            reg = cairo.Region(cairo.RectangleInt(x, 0, WIN_W - x, self.win_h))
+        else:
+            reg = cairo.Region(cairo.RectangleInt(WIN_W - TRIGGER_W, 0, TRIGGER_W, self.win_h))
+        gdk_win.input_shape_combine_region(reg, 0, 0)
+
+    def _icon_centers(self):
+        n = len(self.items)
+        total_h = n * BASE_STEP
+        start_y = (self.win_h - total_h) / 2.0 + BASE_STEP / 2.0
+        return [start_y + i * BASE_STEP for i in range(n)]
+
+    def _start_anim(self):
+        if self.tick_id == 0:
+            self.last_us = 0
+            self.tick_id = self.area.add_tick_callback(self.on_tick)
+
+    def _cancel_hide_timer(self):
+        if self.hide_timer_id:
+            GLib.source_remove(self.hide_timer_id)
+            self.hide_timer_id = 0
+
+    def _schedule_hide(self):
+        self._cancel_hide_timer()
+        self.hide_timer_id = GLib.timeout_add(340, self._do_hide)
+
+    def _do_hide(self) -> bool:
+        self.hide_timer_id = 0
+        if not self.pointer_inside:
+            self.target_slide = 0.0
+            self.hover_idx = -1
+            self._update_input_region(open_mode=False)
+            self._start_anim()
+        return False
+
+    def on_enter(self, _w, _ev):
+        self.pointer_inside = True
+        self._cancel_hide_timer()
+        if self.target_slide < 1.0:
+            self._rebuild_items(force=False)
+            self.target_slide = 1.0
+            self._update_input_region(open_mode=True)
+            self._start_anim()
+
+    def on_motion(self, _w, ev):
+        self.pointer_inside = True
+        self._cancel_hide_timer()
+        if self.target_slide < 1.0:
+            self.target_slide = 1.0
+            self._update_input_region(open_mode=True)
+
+        pill_x = LEFT_HEADROOM + (1.0 - self.slide) * (DOCK_W + 14.0)
+        centers = self._icon_centers()
+        best_i = -1
+        if ev.x >= pill_x - 16.0:
+            best_d = 999.0
+            for i, cy in enumerate(centers):
+                d = abs(ev.y - cy)
+                if d < best_d and d < BASE_STEP * 0.52:
+                    best_d = d
+                    best_i = i
+        self.hover_idx = best_i
+        self._start_anim()
+
+    def on_leave(self, _w, _ev):
+        self.pointer_inside = False
+        self.hover_idx = -1
+        self._start_anim()
+        self._schedule_hide()
+
+    def on_tick(self, _widget, clock) -> bool:
+        now_us = clock.get_frame_time()
+        dt = 0.00833 if self.last_us == 0 else max(0.002, min(0.033, (now_us - self.last_us) / 1e6))
+        self.last_us = now_us
+
+        all_settled = True
+        self.slide, self.slide_vel, s_ok = spring_step(self.slide, self.slide_vel, self.target_slide, 290.0, 21.0, dt)
+        if not s_ok:
+            all_settled = False
+
+        n = len(self.items)
+        for i in range(n):
+            if self.hover_idx == i and self.slide > 0.45:
+                t_scale, t_lift, t_glow = MAX_ICON / BASE_ICON, 11.0, 1.0
+            elif self.hover_idx >= 0 and abs(self.hover_idx - i) == 1 and self.slide > 0.45:
+                t_scale, t_lift, t_glow = 1.05, 1.5, 0.2
+            else:
+                t_scale, t_lift, t_glow = 1.0, 0.0, 0.0
+
+            self.scales[i], self.scale_vels[i], ok1 = spring_step(self.scales[i], self.scale_vels[i], t_scale, 460.0, 20.0, dt)
+            self.lifts[i], self.lift_vels[i], ok2 = spring_step(self.lifts[i], self.lift_vels[i], t_lift, 440.0, 21.0, dt)
+            dg = t_glow - self.glows[i]
+            self.glows[i] += dg * min(1.0, dt * 16.0)
+            if not ok1 or not ok2 or abs(dg) > 0.01:
+                all_settled = False
+
+        self.area.queue_draw()
+        if all_settled:
+            self.tick_id = 0
+            return False
+        return True
+
+    def on_click(self, _w, ev):
+        if ev.button != 1 or not (0 <= self.hover_idx < len(self.items)):
+            return
+        _lbl, _surf, cmd, match_id, cid, is_on = self.items[self.hover_idx]
+        if cid is not None:
+            if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+                subprocess.Popen(["hyprctl", "dispatch", "focuswindow", f"address:{cid}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            else:
+                subprocess.Popen(["swaymsg", f"[con_id={cid}]", "focus"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return
+        if is_on and match_id:
+            if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+                subprocess.Popen(["hyprctl", "dispatch", "focuswindow", f"class:^(?i){match_id}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            else:
+                subprocess.Popen(["swaymsg", f'[app_id="(?i){match_id}"] focus'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                subprocess.Popen(["swaymsg", f'[class="(?i){match_id}"] focus'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return
+        if cmd:
+            subprocess.Popen(["bash", "-lc", f"nohup {cmd} >/dev/null 2>&1 &"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def refresh_running(self) -> bool:
+        # Zero idle CPU/subprocess overhead while dock is hidden
+        if self.slide < 0.05 and self.target_slide < 0.5:
+            return True
+        if self._rebuild_items(force=False) and self.slide > 0.02:
+            self.area.queue_draw()
+        return True
+
+    def on_draw(self, _w, cr):
+        cr.set_operator(cairo.OPERATOR_SOURCE)
+        cr.set_source_rgba(0, 0, 0, 0)
+        cr.paint()
+        cr.set_operator(cairo.OPERATOR_OVER)
+
+        if self.slide < 0.05:
+            pill_h = 96.0
+            py = (self.win_h - pill_h) / 2.0
+            rounded_rect(cr, WIN_W - 4.0, py, 3.0, pill_h, 2.0)
+            cr.set_source_rgba(0.48, 0.64, 0.97, 0.50)
+            cr.fill()
+            if self.slide <= 0.005:
+                return
+
+        alpha = max(0.0, min(1.0, self.slide))
+        n = len(self.items)
+        pill_h = n * BASE_STEP + PAD_Y * 2
+        offset_x = (1.0 - self.slide) * (DOCK_W + 16.0)
+        pill_x = LEFT_HEADROOM + offset_x
+        pill_y = (self.win_h - pill_h) / 2.0
+        pill_w = DOCK_W
+
+        rounded_rect(cr, pill_x - 2, pill_y + 2, pill_w + 2, pill_h + 2, 18)
+        cr.set_source_rgba(0, 0, 0, 0.36 * alpha)
+        cr.fill()
+
+        rounded_rect(cr, pill_x, pill_y, pill_w, pill_h, 18)
+        cr.set_source_rgba(0.0, 0.0, 0.0, 0.88 * alpha)
+        cr.fill_preserve()
+        cr.set_line_width(1.0)
+        cr.set_source_rgba(0.22, 0.74, 0.97, 0.30 * alpha)
+        cr.stroke()
+
+        centers = self._icon_centers()
+        base_cx = pill_x + pill_w / 2.0 - 2.0
+        for i, cy in enumerate(centers):
+            if i == len(PINNED) and n > len(PINNED):
+                cr.set_source_rgba(1.0, 1.0, 1.0, 0.14 * alpha)
+                cr.set_line_width(1.0)
+                cr.move_to(pill_x + 14.0, cy - BASE_STEP / 2.0)
+                cr.line_to(pill_x + pill_w - 14.0, cy - BASE_STEP / 2.0)
+                cr.stroke()
+
+            s = self.scales[i]
+            lift = self.lifts[i]
+            glow = self.glows[i]
+            sz = BASE_ICON * s
+            cx_icon = base_cx - lift
+            ix = cx_icon - sz / 2.0
+            iy = cy - sz / 2.0
+
+            if glow > 0.02:
+                rad = cairo.RadialGradient(cx_icon, cy, 4.0, cx_icon, cy, sz * 0.82)
+                rad.add_color_stop_rgba(0, 0.38, 0.65, 0.98, 0.34 * glow * alpha)
+                rad.add_color_stop_rgba(1, 0.38, 0.65, 0.98, 0.0)
+                cr.set_source(rad)
+                cr.arc(cx_icon, cy, sz * 0.82, 0, 2 * math.pi)
+                cr.fill()
+
+            surf = self.items[i][1]
+            if surf:
+                cr.save()
+                sw = surf.get_width()
+                sh = surf.get_height()
+                cr.translate(ix, iy)
+                cr.scale(sz / sw, sz / sh)
+                cr.set_source_surface(surf, 0, 0)
+                cr.get_source().set_filter(cairo.FILTER_BILINEAR)
+                cr.paint_with_alpha(alpha)
+                cr.restore()
+
+            if self.items[i][5]:
+                rounded_rect(cr, pill_x + pill_w - 6.0, cy - 6.0, 3.0, 12.0, 2.0)
+                cr.set_source_rgba(0.38, 0.65, 0.98, 0.95 * alpha)
+                cr.fill()
+
+        if 0 <= self.hover_idx < n and self.lifts[self.hover_idx] > 3.0 and alpha > 0.65:
+            lbl = self.items[self.hover_idx][0]
+            cy = centers[self.hover_idx]
+            cr.select_font_face("JetBrains Mono", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+            cr.set_font_size(11.5)
+            ext = cr.text_extents(lbl)
+            tw = ext.width + 16
+            th = 22
+            tx = pill_x - self.lifts[self.hover_idx] - tw - 16.0
+            ty = cy - th / 2.0
+            rounded_rect(cr, tx, ty, tw, th, 8)
+            cr.set_source_rgba(0.04, 0.05, 0.09, 0.94 * alpha)
+            cr.fill_preserve()
+            cr.set_source_rgba(0.38, 0.65, 0.98, 0.45 * alpha)
+            cr.set_line_width(1.0)
+            cr.stroke()
+            cr.set_source_rgba(0.94, 0.96, 1.0, 0.98 * alpha)
+            cr.move_to(tx + 8, ty + 15)
+            cr.show_text(lbl)
+
+
+if __name__ == "__main__":
+    win = SpringGlassDock()
+    win.connect("destroy", Gtk.main_quit)
+    Gtk.main()
