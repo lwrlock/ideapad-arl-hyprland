@@ -1,0 +1,92 @@
+#!/usr/bin/python3
+"""Minimal OLED bottom-center OSD pill for Volume & Brightness."""
+import os
+import re
+import signal
+import subprocess
+import sys
+
+import gi
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+gi.require_version("GtkLayerShell", "0.1")
+from gi.repository import Gdk, GLib, Gtk, GtkLayerShell  # noqa: E402
+
+PID_FILE = "/tmp/ff-osd.pid"
+CSS = b"""
+window { background-color: transparent; }
+.osd {
+    background-color: #050507;
+    border: 1px solid #27272a;
+    border-radius: 99px;
+    padding: 8px 16px;
+}
+.lbl { color: #f8fafc; font-weight: 600; font-size: 12px; }
+progressbar trough { min-height: 6px; min-width: 130px; background-color: #18181b; border-radius: 99px; }
+progressbar progress { min-height: 6px; background-color: #f8fafc; border-radius: 99px; }
+"""
+
+
+def get_info(kind: str) -> tuple[str, float]:
+    env = os.environ.copy()
+    env["LC_ALL"] = "C"
+    if kind == "bright":
+        try:
+            cur = int(open("/sys/class/backlight/intel_backlight/brightness").read().strip())
+            mx = max(1, int(open("/sys/class/backlight/intel_backlight/max_brightness").read().strip()))
+            pct = min(100, max(0, round(cur * 100 / mx)))
+            return f"☀  {pct}%", pct / 100.0
+        except Exception:
+            return "☀  --", 0.0
+    mute = subprocess.run(["pactl", "get-sink-mute", "@DEFAULT_SINK@"], capture_output=True, text=True, env=env).stdout
+    if "yes" in mute.lower():
+        return "  Muted", 0.0
+    vol_s = subprocess.run(["pactl", "get-sink-volume", "@DEFAULT_SINK@"], capture_output=True, text=True, env=env).stdout
+    m = re.search(r"(\d+)%", vol_s)
+    pct = min(100, int(m.group(1))) if m else 0
+    return f"  {pct}%", pct / 100.0
+
+
+def main():
+    kind = sys.argv[1] if len(sys.argv) > 1 else "vol"
+    if os.path.exists(PID_FILE):
+        try:
+            old_pid = int(open(PID_FILE).read().strip())
+            if old_pid != os.getpid():
+                os.kill(old_pid, signal.SIGTERM)
+        except Exception:
+            pass
+    with open(PID_FILE, "w") as f:
+        f.write(str(os.getpid()))
+
+    win = Gtk.Window(type=Gtk.WindowType.TOPLEVEL)
+    win.set_decorated(False)
+    win.set_resizable(False)
+    GtkLayerShell.init_for_window(win)
+    GtkLayerShell.set_layer(win, GtkLayerShell.Layer.OVERLAY)
+    GtkLayerShell.set_anchor(win, GtkLayerShell.Edge.BOTTOM, True)
+    GtkLayerShell.set_margin(win, GtkLayerShell.Edge.BOTTOM, 42)
+
+    prov = Gtk.CssProvider()
+    prov.load_from_data(CSS)
+    Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+    box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+    box.get_style_context().add_class("osd")
+    text, frac = get_info(kind)
+    lbl = Gtk.Label(label=text)
+    lbl.get_style_context().add_class("lbl")
+    bar = Gtk.ProgressBar()
+    bar.set_fraction(frac)
+    bar.set_valign(Gtk.Align.CENTER)
+    box.pack_start(lbl, False, False, 0)
+    box.pack_start(bar, True, True, 0)
+    win.add(box)
+    win.show_all()
+
+    GLib.timeout_add(1200, lambda: (Gtk.main_quit(), False)[1])
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    main()

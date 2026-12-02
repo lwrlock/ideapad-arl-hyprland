@@ -273,6 +273,12 @@ class QuickPanel(Gtk.Window):
         self.sw_dock = self._add_switch(box, "Sağ Dock (120Hz)", False, self.toggle_dock)
         self.sw_arr = self._add_switch(box, "Otomatik 60↔120Hz ARR", False, self.toggle_arr)
         self.sw_dnd = self._add_switch(box, "Rahatsız Etme", False, self.toggle_dnd)
+        self.sw_cons = self._add_switch(box, "Pil Koruma (%80)", False, self.toggle_conservation)
+
+        shot_b = Gtk.Button(label="📷 Bölge Ekran Görüntüsü")
+        shot_b.get_style_context().add_class("pill")
+        shot_b.connect("clicked", lambda _b: (self.hide_anim(), run_bg("sleep 0.25 && grim -g \"$(slurp)\" - | wl-copy && notify-send -t 2000 'Ekran Görüntüsü' 'Panoya kopyalandı'")))
+        box.pack_start(shot_b, False, False, 0)
 
         act_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         for lbl_t, cmd in [("✈ Drone (Super+G)", "/home/furkan/.local/bin/ff-drone-menu"), ("🔒 Kilitle", "swaylock -f -c 000000")]:
@@ -325,6 +331,11 @@ class QuickPanel(Gtk.Window):
             cur_p = subprocess.run(["powerprofilesctl", "get"], capture_output=True, text=True).stdout.strip()
             dock_on = is_proc("^/usr/bin/python3 /home/furkan/.local/bin/ff-dock")
             arr_on = is_proc("swayidle|ff-hypr-idle")
+            cons_on = False
+            try:
+                cons_on = open("/sys/bus/platform/drivers/ideapad_acpi/VPC2004:00/conservation_mode").read().strip() == "1"
+            except Exception:
+                pass
             temps_txt = get_temps_text()
 
             def apply():
@@ -345,6 +356,7 @@ class QuickPanel(Gtk.Window):
                     ctx.add_class("active-pill") if p == cur_p else ctx.remove_class("active-pill")
                 self.sw_dock.set_active(dock_on)
                 self.sw_arr.set_active(arr_on)
+                self.sw_cons.set_active(cons_on)
                 self._updating_ui = False
                 return False
 
@@ -450,6 +462,16 @@ class QuickPanel(Gtk.Window):
         if self._updating_ui:
             return
         subprocess.run(["makoctl", "set-mode", "do-not-disturb" if sw.get_active() else "default"], stderr=subprocess.DEVNULL)
+
+    def toggle_conservation(self, sw, _p):
+        if self._updating_ui:
+            return
+        val = "1\n" if sw.get_active() else "0\n"
+        try:
+            with open("/sys/bus/platform/drivers/ideapad_acpi/VPC2004:00/conservation_mode", "w") as f:
+                f.write(val)
+        except Exception:
+            pass
 
     def set_profile(self, _b, prof: str):
         subprocess.Popen(["powerprofilesctl", "set", prof], stderr=subprocess.DEVNULL)
