@@ -44,7 +44,10 @@ def main():
     if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
         if action == "min":
             # Ensure any open special:scratch overlay doesn't trap the window
+            active_pid = None
             try:
+                aw = json.loads(subprocess.check_output(["hyprctl", "activewindow", "-j"], text=True, timeout=1.0))
+                active_pid = aw.get("pid")
                 monitors = json.loads(subprocess.check_output(["hyprctl", "monitors", "-j"], text=True, timeout=1.0))
                 for m in monitors:
                     sp = (m.get("specialWorkspace") or {}).get("name", "")
@@ -54,6 +57,15 @@ def main():
             except Exception:
                 pass
             subprocess.run(["hyprctl", "dispatch", "movetoworkspacesilent", "special:scratch"], check=False)
+            if active_pid:
+                try:
+                    for c in json.loads(subprocess.check_output(["hyprctl", "clients", "-j"], text=True, timeout=1.0)):
+                        if c.get("pid") == active_pid and not (c.get("class") or c.get("initialClass")):
+                            addr = c.get("address")
+                            if addr:
+                                subprocess.run(["hyprctl", "dispatch", "movetoworkspacesilent", f"special:scratch,address:{addr}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                except Exception:
+                    pass
         elif action == "restore":
             try:
                 clients = json.loads(subprocess.check_output(["hyprctl", "clients", "-j"], text=True, timeout=1.0))

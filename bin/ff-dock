@@ -69,7 +69,10 @@ def get_open_windows() -> list[tuple[str | int, str, str]]:
             for c in clients:
                 if not c.get("pid"):
                     continue
-                key = (c.get("class") or c.get("initialClass") or "app").strip()
+                cls_raw = (c.get("class") or c.get("initialClass") or "").strip()
+                if not cls_raw:
+                    continue
+                key = cls_raw
                 title = (c.get("title") or key).strip()
                 out.append((c.get("address", ""), key.lower(), key if len(key) <= 16 else title[:16]))
             return out
