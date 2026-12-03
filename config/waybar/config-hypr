@@ -44,7 +44,6 @@
     "custom/media": {
         "exec": "/home/furkan/.local/bin/ff-media",
         "return-type": "json",
-        "interval": 1,
         "on-click": "playerctl play-pause",
         "on-click-right": "playerctl next",
         "on-click-middle": "playerctl previous",
