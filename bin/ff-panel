@@ -275,11 +275,19 @@ class QuickPanel(Gtk.Window):
         self.sw_arr = self._add_switch(box, "Otomatik 60↔120Hz ARR", False, self.toggle_arr)
         self.sw_dnd = self._add_switch(box, "Rahatsız Etme", False, self.toggle_dnd)
         self.sw_cons = self._add_switch(box, "Pil Koruma (%80)", False, self.toggle_conservation)
+        self.sw_night = self._add_switch(box, "🌙 Gece Işığı (4200K)", False, self.toggle_night)
+        self.sw_mic = self._add_switch(box, "🎤 Mikrofon Sessiz", False, self.toggle_mic)
 
-        shot_b = Gtk.Button(label="📷 Bölge Ekran Görüntüsü")
+        tools_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        shot_b = Gtk.Button(label="📷 Ekran Görüntüsü")
         shot_b.get_style_context().add_class("pill")
         shot_b.connect("clicked", lambda _b: (self.hide_anim(), run_bg("sleep 0.25 && grim -g \"$(slurp)\" - | wl-copy && notify-send -t 2000 'Ekran Görüntüsü' 'Panoya kopyalandı'")))
-        box.pack_start(shot_b, False, False, 0)
+        mix_b = Gtk.Button(label="🎚 Ses Mikseri")
+        mix_b.get_style_context().add_class("pill")
+        mix_b.connect("clicked", lambda _b: (run_bg("/home/furkan/.local/bin/ff-audio"), self.hide_anim()))
+        tools_row.pack_start(shot_b, True, True, 0)
+        tools_row.pack_start(mix_b, True, True, 0)
+        box.pack_start(tools_row, False, False, 0)
 
         act_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         for lbl_t, cmd in [("✈ Drone (Super+G)", "/home/furkan/.local/bin/ff-drone-menu"), ("🔒 Kilitle", "swaylock -f -c 000000")]:
@@ -393,6 +401,12 @@ class QuickPanel(Gtk.Window):
                 self.sw_dock.set_active(dock_on)
                 self.sw_arr.set_active(arr_on)
                 self.sw_cons.set_active(cons_on)
+                self.sw_night.set_active(is_proc("^wlsunset"))
+                try:
+                    mic_out = subprocess.check_output(["pactl", "get-source-mute", "@DEFAULT_SOURCE@"], text=True, timeout=0.8)
+                    self.sw_mic.set_active("yes" in mic_out.lower())
+                except Exception:
+                    pass
                 self._updating_ui = False
                 return False
 
@@ -510,6 +524,19 @@ class QuickPanel(Gtk.Window):
                 f.write(val)
         except Exception:
             pass
+
+    def toggle_night(self, sw, _p):
+        if self._updating_ui:
+            return
+        if sw.get_active():
+            run_bg("wlsunset -t 4200 -T 4201")
+        else:
+            subprocess.run(["pkill", "-x", "wlsunset"], stderr=subprocess.DEVNULL)
+
+    def toggle_mic(self, sw, _p):
+        if self._updating_ui:
+            return
+        subprocess.run(["pactl", "set-source-mute", "@DEFAULT_SOURCE@", "1" if sw.get_active() else "0"], stderr=subprocess.DEVNULL)
 
     def set_profile(self, _b, prof: str):
         subprocess.Popen(["powerprofilesctl", "set", prof], stderr=subprocess.DEVNULL)
