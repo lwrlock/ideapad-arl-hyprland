@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""Waybar MPRIS media widget (Spotify, Firefox/YouTube, mpv, etc.) with clean OLED JSON output."""
+"""Waybar MPRIS media widget with Pango-colored icons, artist/title hierarchy, and clean OLED JSON output."""
 import html
 import json
 import subprocess
-import sys
 
 
 def get_players() -> list[tuple[str, str, str, str]]:
@@ -36,14 +35,14 @@ def get_players() -> list[tuple[str, str, str, str]]:
     return rows
 
 
-def icon_for(player: str, status: str) -> str:
+def styled_icon(player: str, status: str) -> str:
     if status != "Playing":
-        return "  "
+        return "<span color='#94a3b8'></span>  "
     if "spotify" in player:
-        return "  "
+        return "<span color='#1ed760'></span>  "
     if any(b in player for b in ("firefox", "chromium", "chrome", "brave", "zen")):
-        return "  "
-    return "  "
+        return "<span color='#f43f5e'></span>  "
+    return "<span color='#38bdf8'></span>  "
 
 
 def main() -> None:
@@ -52,20 +51,35 @@ def main() -> None:
         print(json.dumps({"text": "", "class": "empty"}))
         return
 
-    # Prefer Playing over Paused
     rows.sort(key=lambda r: 0 if r[1] == "Playing" else 1)
     player, status, artist, title = rows[0]
 
-    label = f"{artist} — {title}" if artist and title else (title or artist)
-    if len(label) > 38:
-        label = label[:37].rstrip() + "…"
+    # Truncate cleanly while keeping Artist + Title hierarchy
+    max_len = 34
+    if artist and title:
+        full = f"{artist} — {title}"
+        if len(full) > max_len:
+            avail = max(10, max_len - len(artist) - 4)
+            if len(artist) > 16:
+                artist_s = artist[:15].rstrip() + "…"
+                avail = max(10, max_len - len(artist_s) - 4)
+            else:
+                artist_s = artist
+            title_s = (title[:avail].rstrip() + "…") if len(title) > avail else title
+        else:
+            artist_s, title_s = artist, title
+        body = f"<b>{html.escape(artist_s)}</b> <span color='#64748b'>•</span> <span color='#cbd5e1'>{html.escape(title_s)}</span>"
+    else:
+        one = title or artist
+        if len(one) > max_len:
+            one = one[: max_len - 1].rstrip() + "…"
+        body = f"<b>{html.escape(one)}</b>"
 
-    icon = icon_for(player, status)
-    text = f"{icon}{html.escape(label)}"
-    state_turkish = "Çalıyor" if status == "Playing" else "Duraklatıldı"
+    text = f"{styled_icon(player, status)}{body}"
+    state_tr = "Çalıyor" if status == "Playing" else "Duraklatıldı"
     full_info = f"{artist} — {title}" if artist and title else (title or artist)
     tooltip = (
-        f"{player.capitalize()} ({state_turkish})\n"
+        f"{player.capitalize()} ({state_tr})\n"
         f"{full_info}\n\n"
         "Sol Tık: Oynat / Duraklat\n"
         "Sağ Tık: Sonraki  •  Orta Tık: Önceki"

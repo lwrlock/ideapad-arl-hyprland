@@ -13,7 +13,6 @@
         "custom/hypr-win"
     ],
     "modules-center": [
-        "clock",
         "custom/media"
     ],
     "modules-right": [
@@ -21,6 +20,7 @@
         "pulseaudio",
         "network",
         "battery",
+        "clock",
         "tray",
         "custom/menu"
     ],
@@ -37,8 +37,8 @@
     },
     "clock": {
         "interval": 15,
-        "format": "  {:%H:%M  •  %d %b %a}",
-        "tooltip-format": "<big>{:%Y %B}</big>\n<tt><small>{calendar}</small></tt>",
+        "format": "{:%H:%M}",
+        "tooltip-format": "<big>{:%d %B %Y, %A}</big>\n<tt><small>{calendar}</small></tt>",
         "on-click": "/home/furkan/.local/bin/ff-panel &"
     },
     "custom/media": {
