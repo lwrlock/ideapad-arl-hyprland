@@ -12,6 +12,9 @@
         "custom/win-close",
         "custom/hypr-win"
     ],
+    "modules-center": [
+        "custom/media"
+    ],
     "modules-right": [
         "pulseaudio",
         "network",
@@ -29,6 +32,16 @@
     "custom/hypr-win": {
         "exec": "hyprctl activewindow -j 2>/dev/null | python3 -c 'import sys,json; t=json.load(sys.stdin).get(\"title\",\"\"); print(t[:32]+\"…\" if len(t)>32 else t)'",
         "interval": 1
+    },
+    "custom/media": {
+        "exec": "/home/furkan/.local/bin/ff-media",
+        "return-type": "json",
+        "interval": 1,
+        "on-click": "playerctl play-pause",
+        "on-click-right": "playerctl next",
+        "on-click-middle": "playerctl previous",
+        "on-scroll-up": "pactl set-sink-volume @DEFAULT_SINK@ +2%",
+        "on-scroll-down": "pactl set-sink-volume @DEFAULT_SINK@ -2%"
     },
     "custom/win-min": {
         "format": "−",

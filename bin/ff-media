@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+"""Waybar MPRIS media widget (Spotify, Firefox/YouTube, mpv, etc.) with clean OLED JSON output."""
+import html
+import json
+import subprocess
+import sys
+
+
+def get_players() -> list[tuple[str, str, str, str]]:
+    try:
+        res = subprocess.run(
+            [
+                "playerctl",
+                "-a",
+                "metadata",
+                "--format",
+                "{{playerName}}\t{{status}}\t{{artist}}\t{{title}}",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=1.5,
+        )
+    except Exception:
+        return []
+    if res.returncode != 0 or not res.stdout.strip():
+        return []
+
+    rows = []
+    for line in res.stdout.splitlines():
+        parts = line.split("\t")
+        while len(parts) < 4:
+            parts.append("")
+        player, status, artist, title = [p.strip() for p in parts[:4]]
+        if title or artist:
+            rows.append((player.lower(), status, artist, title))
+    return rows
+
+
+def icon_for(player: str, status: str) -> str:
+    if status != "Playing":
+        return "  "
+    if "spotify" in player:
+        return "  "
+    if any(b in player for b in ("firefox", "chromium", "chrome", "brave", "zen")):
+        return "  "
+    return "  "
+
+
+def main() -> None:
+    rows = get_players()
+    if not rows:
+        print(json.dumps({"text": "", "class": "empty"}))
+        return
+
+    # Prefer Playing over Paused
+    rows.sort(key=lambda r: 0 if r[1] == "Playing" else 1)
+    player, status, artist, title = rows[0]
+
+    label = f"{artist} — {title}" if artist and title else (title or artist)
+    if len(label) > 38:
+        label = label[:37].rstrip() + "…"
+
+    icon = icon_for(player, status)
+    text = f"{icon}{html.escape(label)}"
+    state_turkish = "Çalıyor" if status == "Playing" else "Duraklatıldı"
+    full_info = f"{artist} — {title}" if artist and title else (title or artist)
+    tooltip = (
+        f"{player.capitalize()} ({state_turkish})\n"
+        f"{full_info}\n\n"
+        "Sol Tık: Oynat / Duraklat\n"
+        "Sağ Tık: Sonraki  •  Orta Tık: Önceki"
+    )
+
+    cls = "playing" if status == "Playing" else "paused"
+    if "spotify" in player and status == "Playing":
+        cls = "playing spotify"
+
+    print(json.dumps({"text": text, "tooltip": tooltip, "class": cls}))
+
+
+if __name__ == "__main__":
+    main()
