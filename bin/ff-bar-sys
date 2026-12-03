@@ -50,7 +50,7 @@ def main() -> None:
     temp = read_temp_c()
     used, total = read_ram_gb()
     cls = "hot" if temp >= 80 else ("warm" if temp >= 68 else "cool")
-    text = f"  {cpu}% · {temp}°C"
+    text = f"  {temp}°C"
     tooltip = f"CPU Kullanımı: {cpu}%\nPaket Sıcaklığı: {temp}°C\nRAM: {used:.1f} / {total:.1f} GiB"
     print(json.dumps({"text": text, "tooltip": tooltip, "class": cls}))
 

@@ -1,95 +1,205 @@
 #!/usr/bin/env python3
-"""Waybar MPRIS media widget with Pango-colored icons, artist/title hierarchy, and clean OLED JSON output."""
+"""Streaming Waybar MPRIS media pill with real-time PipeWire audio spectrum (parec)."""
+import array
 import html
 import json
+import math
+import os
+import signal
 import subprocess
+import sys
+import time
+
+BARS = "▁▂▃▄▅▆▇█"
 
 
-def get_players() -> list[tuple[str, str, str, str]]:
+def get_active_player():
     try:
         res = subprocess.run(
-            [
-                "playerctl",
-                "-a",
-                "metadata",
-                "--format",
-                "{{playerName}}\t{{status}}\t{{artist}}\t{{title}}",
-            ],
+            ["playerctl", "-a", "metadata", "--format", "{{playerName}}\t{{status}}\t{{artist}}\t{{title}}"],
             capture_output=True,
             text=True,
-            timeout=1.5,
+            timeout=1.0,
         )
     except Exception:
-        return []
+        return None
     if res.returncode != 0 or not res.stdout.strip():
-        return []
-
+        return None
     rows = []
     for line in res.stdout.splitlines():
         parts = line.split("\t")
         while len(parts) < 4:
             parts.append("")
-        player, status, artist, title = [p.strip() for p in parts[:4]]
-        if title or artist:
-            rows.append((player.lower(), status, artist, title))
-    return rows
-
-
-def styled_icon(player: str, status: str) -> str:
-    if status != "Playing":
-        return "<span color='#94a3b8'></span>  "
-    if "spotify" in player:
-        return "<span color='#1ed760'></span>  "
-    if any(b in player for b in ("firefox", "chromium", "chrome", "brave", "zen")):
-        return "<span color='#f43f5e'></span>  "
-    return "<span color='#38bdf8'></span>  "
-
-
-def main() -> None:
-    rows = get_players()
+        p, st, ar, ti = [x.strip() for x in parts[:4]]
+        if ti or ar:
+            rows.append((p.lower(), st, ar, ti))
     if not rows:
-        print(json.dumps({"text": "", "class": "empty"}))
-        return
-
+        return None
     rows.sort(key=lambda r: 0 if r[1] == "Playing" else 1)
-    player, status, artist, title = rows[0]
+    return rows[0]
 
-    # Truncate cleanly while keeping Artist + Title hierarchy
-    max_len = 34
+
+def get_default_monitor() -> str:
+    try:
+        sink = subprocess.check_output(["pactl", "get-default-sink"], text=True, timeout=1.0).strip()
+        return f"{sink}.monitor" if sink else "@DEFAULT_MONITOR@"
+    except Exception:
+        return "@DEFAULT_MONITOR@"
+
+
+def start_parec() -> subprocess.Popen | None:
+    mon = get_default_monitor()
+    try:
+        return subprocess.Popen(
+            ["parec", "--raw", "--rate=4000", "--channels=1", "--format=s16le", "--latency-msec=50", "-d", mon],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+        )
+    except Exception:
+        return None
+
+
+def compute_5band_bars(pcm_bytes: bytes, prev_levels: list[float]) -> tuple[str, list[float]]:
+    if len(pcm_bytes) < 320:
+        # Decay smoothly
+        levels = [max(0.0, v * 0.65) for v in prev_levels]
+    else:
+        arr = array.array("h")
+        arr.frombytes(pcm_bytes[: (len(pcm_bytes) // 2) * 2])
+        n = len(arr)
+        # Split 160..320 samples into 5 frequency-flavored windows (stride/diff emphasis)
+        # Band 0: sub-bass (slow average), Band 1-3: mid diffs, Band 4: high-freq delta
+        raw = [0.0] * 5
+        step = max(1, n // 5)
+        for b in range(5):
+            seg = arr[b * step : (b + 1) * step]
+            if not seg:
+                continue
+            if b == 0:
+                val = sum(abs(x) for x in seg) / len(seg)
+            elif b < 4:
+                d = b
+                val = sum(abs(seg[i] - seg[i - d]) for i in range(d, len(seg))) / max(1, len(seg) - d)
+            else:
+                val = sum(abs(seg[i] - 2 * seg[i - 1] + seg[i - 2]) for i in range(2, len(seg))) / max(1, len(seg) - 2)
+            raw[b] = min(1.0, math.log1p(val / 350.0) / 3.8)
+        levels = [0.45 * prev_levels[i] + 0.55 * raw[i] for i in range(5)]
+
+    chars = "".join(BARS[min(len(BARS) - 1, max(0, int(round(lv * (len(BARS) - 1)))))] for lv in levels)
+    return chars, levels
+
+
+def accent_for(player: str, status: str) -> tuple[str, str]:
+    if status != "Playing":
+        return "#94a3b8", ""
+    if "spotify" in player:
+        return "#1ed760", ""
+    if any(b in player for b in ("firefox", "chromium", "chrome", "brave", "zen")):
+        return "#f43f5e", ""
+    return "#38bdf8", ""
+
+
+def format_label(artist: str, title: str, max_len: int = 26) -> str:
     if artist and title:
         full = f"{artist} — {title}"
         if len(full) > max_len:
-            avail = max(10, max_len - len(artist) - 4)
-            if len(artist) > 16:
-                artist_s = artist[:15].rstrip() + "…"
-                avail = max(10, max_len - len(artist_s) - 4)
-            else:
-                artist_s = artist
-            title_s = (title[:avail].rstrip() + "…") if len(title) > avail else title
+            a_lim = 12
+            ar = (artist[: a_lim - 1].rstrip() + "…") if len(artist) > a_lim else artist
+            rem = max(8, max_len - len(ar) - 3)
+            ti = (title[: rem - 1].rstrip() + "…") if len(title) > rem else title
         else:
-            artist_s, title_s = artist, title
-        body = f"<b>{html.escape(artist_s)}</b> <span color='#64748b'>•</span> <span color='#cbd5e1'>{html.escape(title_s)}</span>"
-    else:
-        one = title or artist
-        if len(one) > max_len:
-            one = one[: max_len - 1].rstrip() + "…"
-        body = f"<b>{html.escape(one)}</b>"
+            ar, ti = artist, title
+        return f"<b>{html.escape(ar)}</b> <span color='#64748b'>•</span> <span color='#cbd5e1'>{html.escape(ti)}</span>"
+    one = title or artist
+    if len(one) > max_len:
+        one = one[: max_len - 1].rstrip() + "…"
+    return f"<b>{html.escape(one)}</b>"
 
-    text = f"{styled_icon(player, status)}{body}"
-    state_tr = "Çalıyor" if status == "Playing" else "Duraklatıldı"
-    full_info = f"{artist} — {title}" if artist and title else (title or artist)
-    tooltip = (
-        f"{player.capitalize()} ({state_tr})\n"
-        f"{full_info}\n\n"
-        "Sol Tık: Oynat / Duraklat\n"
-        "Sağ Tık: Sonraki  •  Orta Tık: Önceki"
-    )
 
-    cls = "playing" if status == "Playing" else "paused"
-    if "spotify" in player and status == "Playing":
-        cls = "playing spotify"
+def emit(obj: dict) -> None:
+    sys.stdout.write(json.dumps(obj) + "\n")
+    sys.stdout.flush()
 
-    print(json.dumps({"text": text, "tooltip": tooltip, "class": cls}))
+
+def main() -> None:
+    parec_proc = None
+    running = True
+
+    def cleanup(*_):
+        nonlocal running, parec_proc
+        running = False
+        if parec_proc is not None:
+            parec_proc.terminate()
+
+    signal.signal(signal.SIGINT, cleanup)
+    signal.signal(signal.SIGTERM, cleanup)
+
+    levels = [0.0] * 5
+    last_meta_t = 0.0
+    info = None
+    last_sent = ""
+
+    while running:
+        now = time.monotonic()
+        if now - last_meta_t >= 0.75:
+            info = get_active_player()
+            last_meta_t = now
+
+        if info is None:
+            if parec_proc is not None:
+                parec_proc.terminate()
+                parec_proc = None
+                levels = [0.0] * 5
+            payload = {"text": "", "class": "empty"}
+            s = json.dumps(payload)
+            if s != last_sent:
+                emit(payload)
+                last_sent = s
+            time.sleep(0.6)
+            continue
+
+        player, status, artist, title = info
+        color, ico = accent_for(player, status)
+        body = format_label(artist, title, 26)
+        state_tr = "Çalıyor" if status == "Playing" else "Duraklatıldı"
+        full_info = f"{artist} — {title}" if artist and title else (title or artist)
+        tooltip = (
+            f"{player.capitalize()} ({state_tr})\n"
+            f"{full_info}\n\n"
+            "Sol Tık: Oynat / Duraklat\n"
+            "Sağ Tık: Sonraki  •  Orta Tık: Önceki"
+        )
+
+        if status == "Playing":
+            if parec_proc is None or parec_proc.poll() is not None:
+                parec_proc = start_parec()
+            pcm = b""
+            if parec_proc and parec_proc.stdout:
+                pcm = parec_proc.stdout.read(640)
+            spec, levels = compute_5band_bars(pcm, levels)
+            spec_markup = f"  <span color='{color}' size='small'>{spec}</span>"
+            cls = "playing spotify" if "spotify" in player else "playing"
+            text = f"<span color='{color}'>{ico}</span>  {body}{spec_markup}"
+            payload = {"text": text, "tooltip": tooltip, "class": cls}
+            s = json.dumps(payload)
+            if s != last_sent:
+                emit(payload)
+                last_sent = s
+            # parec.stdout.read(640) at 8000 B/s already paces ~80ms per frame
+            if not pcm:
+                time.sleep(0.08)
+        else:
+            if parec_proc is not None:
+                parec_proc.terminate()
+                parec_proc = None
+                levels = [0.0] * 5
+            text = f"<span color='{color}'>{ico}</span>  {body}"
+            payload = {"text": text, "tooltip": tooltip, "class": "paused"}
+            s = json.dumps(payload)
+            if s != last_sent:
+                emit(payload)
+                last_sent = s
+            time.sleep(0.5)
 
 
 if __name__ == "__main__":

@@ -32,7 +32,7 @@
         "on-scroll-down": "hyprctl dispatch workspace e+1"
     },
     "custom/hypr-win": {
-        "exec": "hyprctl activewindow -j 2>/dev/null | python3 -c 'import sys,json,html; t=json.load(sys.stdin).get(\"title\",\"\"); t=t[:42]+\"…\" if len(t)>42 else t; print(html.escape(t))'",
+        "exec": "hyprctl activewindow -j 2>/dev/null | python3 -c 'import sys,json,html; t=json.load(sys.stdin).get(\"title\",\"\"); t=t[:30]+\"…\" if len(t)>30 else t; print(html.escape(t))'",
         "interval": 1
     },
     "clock": {
@@ -44,7 +44,6 @@
     "custom/media": {
         "exec": "/home/furkan/.local/bin/ff-media",
         "return-type": "json",
-        "interval": 1,
         "on-click": "playerctl play-pause",
         "on-click-right": "playerctl next",
         "on-click-middle": "playerctl previous",
@@ -80,21 +79,22 @@
     },
     "network": {
         "interval": 5,
-        "format-wifi": "   {essid}",
-        "format-ethernet": "󰈀   USB Ağ",
-        "format-disconnected": "󰖪   Offline",
-        "tooltip-format": "{ifname} • {ipaddr}/{cidr}",
+        "format-wifi": "",
+        "format-ethernet": "󰈀",
+        "format-disconnected": "󰖪",
+        "tooltip-format": "{ifname} • {essid} {ipaddr}/{cidr}",
         "on-click": "/home/furkan/.local/bin/ff-panel &"
     },
     "battery": {
         "interval": 5,
-        "format": "{icon}  {capacity}% ({power:.1f}W)",
-        "format-charging": "  {capacity}% ({power:.1f}W)",
+        "format": "{icon}  {capacity}%",
+        "format-charging": "  {capacity}%",
+        "tooltip-format": "{capacity}% • {power:.1f}W • {timeTo}",
         "format-icons": ["", "", "", "", ""]
     },
     "tray": {
         "icon-size": 15,
-        "spacing": 8
+        "spacing": 5
     },
     "custom/menu": {
         "format": "⚙ Menü",
