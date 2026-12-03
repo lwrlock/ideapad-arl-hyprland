@@ -1,0 +1,2 @@
+ACTION=="add", SUBSYSTEM=="usb", ATTRS{idVendor}=="04e8", TEST=="power/control", ATTR{power/control}="on"
+ACTION=="add", SUBSYSTEM=="net", DRIVERS=="rndis_host|cdc_ether|cdc_ncm|ipheth", TEST=="../../power/control", ATTR{../../power/control}="on"
