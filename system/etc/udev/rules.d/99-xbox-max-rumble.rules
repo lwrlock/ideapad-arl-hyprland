@@ -1,0 +1,2 @@
+SUBSYSTEM=="input", KERNEL=="event*", ACTION=="add|change", ATTRS{name}!="*Pro Tuned*", ATTRS{name}=="*Xbox*|*X-Box*|*Pro Controller*", MODE="0666", TAG+="uaccess", RUN+="/usr/local/bin/ff-xbox-max-rumble /dev/input/%k", TAG+="systemd", ENV{SYSTEMD_WANTS}+="ff-clutch-pro@%k.service"
+SUBSYSTEM=="input", KERNEL=="event*", ACTION=="add|change", ATTRS{name}!="*Pro Tuned*", ATTRS{idVendor}=="045e", MODE="0666", TAG+="uaccess", RUN+="/usr/local/bin/ff-xbox-max-rumble /dev/input/%k", TAG+="systemd", ENV{SYSTEMD_WANTS}+="ff-clutch-pro@%k.service"

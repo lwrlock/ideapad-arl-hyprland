@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
-"""Run JBL Pure Bass filter-chain ONLY while JBL Tune 730BT is connected."""
+"""Universal PipeWire audio router: auto-switches to BT/USB headphones or 3.5mm jack vs speaker and moves active streams."""
 import os
+import re
 import signal
 import subprocess
 import sys
 import time
 
-JBL_SINK = "bluez_output.34_51_6F_35_02_71.a2dp-sink"
-EQ_SINK = "jbl_hifi_sink"
-EQ_CONF = "/home/furkan/.config/pipewire/jbl-pure-bass.conf"
+SPK_SINK = "alsa_output.pci-0000_00_1f.3-platform-skl_hda_dsp_generic.HiFi__hw_sofhdadsp__sink"
 
 
 def env_c() -> dict:
@@ -17,61 +16,113 @@ def env_c() -> dict:
     return e
 
 
-def jbl_connected() -> bool:
-    out = subprocess.run(["pactl", "list", "sinks", "short"], capture_output=True, text=True, env=env_c()).stdout
-    return JBL_SINK in out
+def run_pactl(*args: str) -> str:
+    try:
+        return subprocess.run(["pactl", *args], capture_output=True, text=True, env=env_c(), timeout=3).stdout
+    except Exception:
+        return ""
 
 
-def move_all_to(sink: str) -> None:
-    out = subprocess.run(["pactl", "list", "sink-inputs", "short"], capture_output=True, text=True, env=env_c()).stdout
+def get_sinks() -> list[str]:
+    out = run_pactl("list", "sinks", "short")
+    sinks = []
     for line in out.splitlines():
         parts = line.split()
-        if parts:
-            subprocess.run(["pactl", "move-sink-input", parts[0], sink], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if len(parts) >= 2:
+            sinks.append(parts[1])
+    return sinks
 
 
-def sync(eq_proc: subprocess.Popen | None) -> subprocess.Popen | None:
-    has_jbl = jbl_connected()
-    if has_jbl and (eq_proc is None or eq_proc.poll() is not None):
-        if os.path.exists(EQ_CONF):
-            eq_proc = subprocess.Popen(["pipewire", "-c", EQ_CONF], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            for _ in range(15):
-                time.sleep(0.2)
-                sinks = subprocess.run(["pactl", "list", "sinks", "short"], capture_output=True, text=True, env=env_c()).stdout
-                if EQ_SINK in sinks:
-                    subprocess.run(["pactl", "set-default-sink", JBL_SINK], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                    subprocess.run(["pactl", "set-sink-mute", JBL_SINK, "0"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                    move_all_to(JBL_SINK)
-                    break
-    elif not has_jbl and eq_proc is not None:
-        try:
-            eq_proc.terminate()
-            eq_proc.wait(timeout=2)
-        except Exception:
-            eq_proc.kill()
-        eq_proc = None
-        spk = "alsa_output.pci-0000_00_1f.3-platform-skl_hda_dsp_generic.HiFi__hw_sofhdadsp__sink"
-        subprocess.run(["pactl", "set-default-sink", spk], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    return eq_proc
+def get_default_sink() -> str:
+    return run_pactl("get-default-sink").strip()
+
+
+def move_all_to(target_sink: str) -> None:
+    sinks_out = run_pactl("list", "sinks", "short")
+    target_idx = None
+    for line in sinks_out.splitlines():
+        parts = line.split()
+        if len(parts) >= 2 and parts[1] == target_sink:
+            target_idx = parts[0]
+            break
+
+    out = run_pactl("list", "sink-inputs", "short")
+    for line in out.splitlines():
+        parts = line.split()
+        if len(parts) >= 2:
+            inp_id, cur_sink = parts[0], parts[1]
+            if target_idx is None or cur_sink != target_idx:
+                subprocess.run(["pactl", "move-sink-input", inp_id, target_sink], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def sync_internal_port() -> None:
+    out = run_pactl("list", "sinks")
+    in_spk = False
+    hp_available = False
+    active_port = ""
+    for line in out.splitlines():
+        if line.startswith("Sink #"):
+            in_spk = False
+        elif f"Name: {SPK_SINK}" in line:
+            in_spk = True
+        elif in_spk:
+            if "[Out] Headphones:" in line:
+                hp_available = "not available" not in line
+            elif "Active Port:" in line:
+                active_port = line.split("Active Port:", 1)[1].strip()
+                break
+    desired = "[Out] Headphones" if hp_available else "[Out] Speaker"
+    if active_port and active_port != desired:
+        subprocess.run(["pactl", "set-sink-port", SPK_SINK, desired], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def pick_target_sink(sinks: list[str]) -> str:
+    bt = [s for s in sinks if s.startswith("bluez_output.")]
+    if bt:
+        a2dp = [s for s in bt if "a2dp" in s]
+        return a2dp[0] if a2dp else bt[0]
+    usb = [s for s in sinks if s.startswith("alsa_output.usb-")]
+    if usb:
+        return usb[0]
+    if SPK_SINK in sinks:
+        return SPK_SINK
+    return sinks[0] if sinks else ""
+
+
+def sync() -> None:
+    sinks = get_sinks()
+    if not sinks:
+        return
+    target = pick_target_sink(sinks)
+    if not target:
+        return
+
+    if target == SPK_SINK:
+        sync_internal_port()
+
+    cur_default = get_default_sink()
+    if cur_default != target:
+        subprocess.run(["pactl", "set-default-sink", target], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run(["pactl", "set-sink-mute", target, "0"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    move_all_to(target)
 
 
 def main() -> None:
-    eq_proc = sync(None)
+    signal.signal(signal.SIGINT, lambda *_: sys.exit(0))
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+
+    sync()
     sub = subprocess.Popen(["pactl", "subscribe"], stdout=subprocess.PIPE, text=True, env=env_c(), bufsize=1)
     assert sub.stdout is not None
-
-    def cleanup(*_):
-        if eq_proc is not None:
-            eq_proc.terminate()
-        sub.terminate()
-        sys.exit(0)
-
-    signal.signal(signal.SIGTERM, cleanup)
-    signal.signal(signal.SIGINT, cleanup)
-
+    last_sync = 0.0
     for line in sub.stdout:
-        if "sink" in line or "card" in line:
-            eq_proc = sync(eq_proc)
+        if re.search(r"on (sink|card|sink-input)\b", line):
+            now = time.monotonic()
+            if now - last_sync >= 0.12:
+                time.sleep(0.08)
+                sync()
+                last_sync = time.monotonic()
 
 
 if __name__ == "__main__":

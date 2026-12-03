@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Optimize Xbox/Pusat Clutch controller: 100% FF_GAIN, zero fuzz/flat deadzones, low-latency BT."""
+"""Optimize Xbox/Pusat Clutch controller: 100% FF_GAIN, zero fuzz/flat deadzones, locked 133Hz (7.5ms) BT."""
 import fcntl
 import glob
 import os
@@ -19,12 +19,10 @@ def tune_device(dev_path: str) -> None:
     except OSError:
         return
     try:
-        # 1. Max force-feedback motor gain (0xFFFF)
         try:
             os.write(fd, struct.pack("llHHi", 0, 0, EV_FF, FF_GAIN, MAX_GAIN))
         except OSError:
             pass
-        # 2. Zero fuzz & flat on sticks/triggers for smooth circular diagonals & instant response
         for code in (0, 1, 2, 3, 4, 5):  # ABS_X, Y, Z, RX, RY, RZ
             try:
                 buf = bytearray(24)
@@ -41,7 +39,7 @@ def tune_device(dev_path: str) -> None:
 def tune_bt_latency() -> None:
     for path, val in (
         ("/sys/kernel/debug/bluetooth/hci0/conn_min_interval", "6\n"),
-        ("/sys/kernel/debug/bluetooth/hci0/conn_max_interval", "10\n"),
+        ("/sys/kernel/debug/bluetooth/hci0/conn_max_interval", "6\n"),
         ("/sys/kernel/debug/bluetooth/hci0/conn_latency", "0\n"),
     ):
         try:

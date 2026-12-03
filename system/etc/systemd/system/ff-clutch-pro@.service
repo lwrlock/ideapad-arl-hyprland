@@ -1,0 +1,14 @@
+[Unit]
+Description=Pusat Clutch Pro Evdev/Uinput DSP (0)
+After=systemd-udev-settle.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/ff-clutch-pro /dev/input/0
+CPUSchedulingPolicy=fifo
+CPUSchedulingPriority=50
+Nice=-10
+Restart=no
+
+[Install]
+WantedBy=multi-user.target
