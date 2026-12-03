@@ -162,6 +162,7 @@ def get_temps_text() -> str:
 class QuickPanel(Gtk.Window):
     def __init__(self, start_hidden: bool = True):
         super().__init__(type=Gtk.WindowType.TOPLEVEL)
+        self._oneshot = not start_hidden
         GtkLayerShell.init_for_window(self)
         GtkLayerShell.set_layer(self, GtkLayerShell.Layer.OVERLAY)
         GtkLayerShell.set_anchor(self, GtkLayerShell.Edge.TOP, True)
@@ -431,6 +432,8 @@ class QuickPanel(Gtk.Window):
         if (self.anim_target > 0.5 and self.anim_prog >= 1.0) or (self.anim_target < 0.5 and self.anim_prog <= 0.0):
             if self.anim_target < 0.5:
                 self.hide()
+                if self._oneshot:
+                    Gtk.main_quit()
             self.tick_id = 0
             return False
         return True
