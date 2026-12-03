@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+(sudo -n systemctl start anydesk 2>/dev/null || pkexec systemctl start anydesk 2>/dev/null || true)
+/usr/bin/anydesk "$@"
+(sudo -n systemctl stop anydesk 2>/dev/null || true)
