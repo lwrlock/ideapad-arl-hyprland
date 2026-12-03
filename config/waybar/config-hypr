@@ -38,7 +38,7 @@
     "clock": {
         "interval": 15,
         "format": "{:%H:%M}",
-        "tooltip-format": "<big>{:%d %B %Y, %A}</big>\n<tt><small>{calendar}</small></tt>",
+        "tooltip-format": "{:%d %B %Y, %A}",
         "on-click": "/home/furkan/.local/bin/ff-panel &"
     },
     "custom/media": {
