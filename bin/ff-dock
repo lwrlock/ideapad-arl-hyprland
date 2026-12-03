@@ -319,19 +319,58 @@ class SpringGlassDock(Gtk.Window):
             return False
         return True
 
+    def _hypr_focus_or_restore(self, cid, match_id):
+        import json, re
+        try:
+            clients = json.loads(subprocess.check_output(["hyprctl", "clients", "-j"], text=True, timeout=1.0))
+            active_ws = json.loads(subprocess.check_output(["hyprctl", "activeworkspace", "-j"], text=True, timeout=1.0)).get("id", 1)
+            monitors = json.loads(subprocess.check_output(["hyprctl", "monitors", "-j"], text=True, timeout=1.0))
+        except Exception:
+            target = f"address:{cid}" if cid else f"class:^(?i){match_id}"
+            subprocess.Popen(["hyprctl", "dispatch", "focuswindow", target], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return
+
+        target_client = None
+        if cid is not None:
+            for c in clients:
+                if c.get("address") == cid:
+                    target_client = c
+                    break
+        if target_client is None and match_id:
+            pat = re.compile(match_id, re.I)
+            matches = [c for c in clients if pat.search(c.get("class") or "") or pat.search(c.get("initialClass") or "")]
+            if matches:
+                # Prefer already visible or minimized in special:scratch
+                target_client = matches[0]
+
+        if target_client is None:
+            return
+
+        addr = target_client.get("address")
+        ws_name = (target_client.get("workspace") or {}).get("name", "")
+        if ws_name.startswith("special:"):
+            subprocess.run(["hyprctl", "dispatch", "movetoworkspace", f"{active_ws},address:{addr}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            for m in monitors:
+                sp = (m.get("specialWorkspace") or {}).get("name", "")
+                if sp.startswith("special:"):
+                    sp_short = sp.split(":", 1)[1]
+                    subprocess.run(["hyprctl", "dispatch", "togglespecialworkspace", sp_short], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    break
+        subprocess.Popen(["hyprctl", "dispatch", "focuswindow", f"address:{addr}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
     def on_click(self, _w, ev):
         if ev.button != 1 or not (0 <= self.hover_idx < len(self.items)):
             return
         _lbl, _surf, cmd, match_id, cid, is_on = self.items[self.hover_idx]
         if cid is not None:
             if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
-                subprocess.Popen(["hyprctl", "dispatch", "focuswindow", f"address:{cid}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                self._hypr_focus_or_restore(cid, match_id)
             else:
                 subprocess.Popen(["swaymsg", f"[con_id={cid}]", "focus"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             return
         if is_on and match_id:
             if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
-                subprocess.Popen(["hyprctl", "dispatch", "focuswindow", f"class:^(?i){match_id}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                self._hypr_focus_or_restore(None, match_id)
             else:
                 subprocess.Popen(["swaymsg", f'[app_id="(?i){match_id}"] focus'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 subprocess.Popen(["swaymsg", f'[class="(?i){match_id}"] focus'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

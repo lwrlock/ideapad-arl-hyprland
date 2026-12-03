@@ -43,8 +43,29 @@ def main():
     action = sys.argv[1] if len(sys.argv) > 1 else ""
     if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
         if action == "min":
+            # Ensure any open special:scratch overlay doesn't trap the window
+            try:
+                monitors = json.loads(subprocess.check_output(["hyprctl", "monitors", "-j"], text=True, timeout=1.0))
+                for m in monitors:
+                    sp = (m.get("specialWorkspace") or {}).get("name", "")
+                    if sp.startswith("special:"):
+                        subprocess.run(["hyprctl", "dispatch", "togglespecialworkspace", sp.split(":", 1)[1]], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                        break
+            except Exception:
+                pass
             subprocess.run(["hyprctl", "dispatch", "movetoworkspacesilent", "special:scratch"], check=False)
         elif action == "restore":
+            try:
+                clients = json.loads(subprocess.check_output(["hyprctl", "clients", "-j"], text=True, timeout=1.0))
+                active_ws = json.loads(subprocess.check_output(["hyprctl", "activeworkspace", "-j"], text=True, timeout=1.0)).get("id", 1)
+                for c in clients:
+                    if (c.get("workspace") or {}).get("name", "").startswith("special:"):
+                        addr = c.get("address")
+                        subprocess.run(["hyprctl", "dispatch", "movetoworkspace", f"{active_ws},address:{addr}"], check=False)
+                        subprocess.run(["hyprctl", "dispatch", "focuswindow", f"address:{addr}"], check=False)
+                        return
+            except Exception:
+                pass
             subprocess.run(["hyprctl", "dispatch", "togglespecialworkspace", "scratch"], check=False)
         elif action == "max":
             subprocess.run(["hyprctl", "dispatch", "fullscreen", "1"], check=False)
