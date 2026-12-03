@@ -288,6 +288,41 @@ class QuickPanel(Gtk.Window):
             act_row.pack_start(ab, True, True, 0)
         box.pack_start(act_row, False, False, 0)
 
+        self._pwr_armed = {}
+        pwr_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        for key, lbl_t, cmd, confirm in [
+            ("sleep", "☾ Uyku", "systemctl suspend", False),
+            ("reboot", "↻ Yeniden", "systemctl reboot", True),
+            ("poweroff", "⏻ Kapat", "systemctl poweroff", True),
+        ]:
+            pb = Gtk.Button(label=lbl_t)
+            pb.get_style_context().add_class("pill")
+
+            def _on_pwr(btn, k=key, orig=lbl_t, c=cmd, need_confirm=confirm):
+                if not need_confirm:
+                    self.hide_anim()
+                    run_bg(c)
+                    return
+                if self._pwr_armed.get(k):
+                    self._pwr_armed[k] = False
+                    btn.set_label(orig)
+                    self.hide_anim()
+                    run_bg(c)
+                else:
+                    self._pwr_armed[k] = True
+                    btn.set_label("Emin misin?")
+
+                    def _reset():
+                        self._pwr_armed[k] = False
+                        btn.set_label(orig)
+                        return False
+
+                    GLib.timeout_add_seconds(3, _reset)
+
+            pb.connect("clicked", _on_pwr)
+            pwr_row.pack_start(pb, True, True, 0)
+        box.pack_start(pwr_row, False, False, 0)
+
         self.show_all()
         if start_hidden:
             self.hide()
