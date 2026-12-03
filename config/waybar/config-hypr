@@ -25,7 +25,7 @@
         "custom/menu"
     ],
     "custom/hypr-ws": {
-        "exec": "python3 -c 'import json,subprocess; ws={w[\"id\"]:w[\"windows\"] for w in json.loads(subprocess.check_output([\"hyprctl\",\"workspaces\",\"-j\"]))}; act=json.loads(subprocess.check_output([\"hyprctl\",\"activeworkspace\",\"-j\"])).get(\"id\",1); ids=sorted(set([1,2,3,4])|set(ws)); print(\"  \".join(f\"<b><span color=\\\"#38bdf8\\\">{i}</span></b>\" if i==act else (f\"<span color=\\\"#e2e8f0\\\">{i}</span>\" if ws.get(i,0)>0 else f\"<span color=\\\"#475569\\\">{i}</span>\") for i in ids))'",
+        "exec": "python3 -c 'import json,subprocess; ws={w[\"id\"]:w[\"windows\"] for w in json.loads(subprocess.check_output([\"hyprctl\",\"workspaces\",\"-j\"])) if w[\"id\"]>0}; act=json.loads(subprocess.check_output([\"hyprctl\",\"activeworkspace\",\"-j\"])).get(\"id\",1); ids=sorted(set([1,2,3,4])|set(ws)); print(\"  \".join(f\"<b><span color=\\\"#38bdf8\\\">{i}</span></b>\" if i==act else (f\"<span color=\\\"#e2e8f0\\\">{i}</span>\" if ws.get(i,0)>0 else f\"<span color=\\\"#475569\\\">{i}</span>\") for i in ids))'",
         "interval": 1,
         "on-click": "hyprctl dispatch workspace 1",
         "on-scroll-up": "hyprctl dispatch workspace e-1",
