@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""Lightweight OLED Waybar telemetry pill: CPU %, CoreTemp °C, RAM GiB."""
+import glob
+import json
+import os
+import time
+
+
+def read_cpu_pct() -> int:
+    def snap():
+        with open("/proc/stat") as f:
+            parts = [int(x) for x in f.readline().split()[1:8]]
+        idle = parts[3] + parts[4]
+        total = sum(parts)
+        return idle, total
+
+    i1, t1 = snap()
+    time.sleep(0.12)
+    i2, t2 = snap()
+    dt = max(1, t2 - t1)
+    return int(round(100.0 * (1.0 - (i2 - i1) / dt)))
+
+
+def read_temp_c() -> int:
+    for p in glob.glob("/sys/class/hwmon/hwmon*/name"):
+        try:
+            with open(p) as f:
+                if f.read().strip() == "coretemp":
+                    tp = os.path.join(os.path.dirname(p), "temp1_input")
+                    with open(tp) as tf:
+                        return int(tf.read().strip()) // 1000
+        except Exception:
+            pass
+    return 0
+
+
+def read_ram_gb() -> tuple[float, float]:
+    info = {}
+    with open("/proc/meminfo") as f:
+        for line in f:
+            k, v = line.split(":", 1)
+            info[k] = int(v.strip().split()[0])
+    total = info.get("MemTotal", 1) / (1024 * 1024)
+    avail = info.get("MemAvailable", 0) / (1024 * 1024)
+    return max(0.0, total - avail), total
+
+
+def main() -> None:
+    cpu = read_cpu_pct()
+    temp = read_temp_c()
+    used, total = read_ram_gb()
+    cls = "hot" if temp >= 80 else ("warm" if temp >= 68 else "cool")
+    text = f"  {cpu}%  •  {temp}°C  •  {used:.1f}G"
+    tooltip = f"CPU Kullanımı: {cpu}%\nPaket Sıcaklığı: {temp}°C\nRAM: {used:.1f} / {total:.1f} GiB"
+    print(json.dumps({"text": text, "tooltip": tooltip, "class": cls}))
+
+
+if __name__ == "__main__":
+    main()

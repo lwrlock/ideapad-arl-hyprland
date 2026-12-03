@@ -12,11 +12,11 @@ window#waybar {
     color: #f8fafc;
 }
 
-.modules-left, .modules-right {
+.modules-left, .modules-center, .modules-right {
     background-color: rgba(0, 0, 0, 0.90);
     border: 1px solid rgba(56, 189, 248, 0.28);
     border-radius: 16px;
-    padding: 3px 8px;
+    padding: 3px 10px;
 }
 
 #workspaces button {
@@ -58,33 +58,50 @@ window#waybar {
     color: #94a3b8;
 }
 
+#custom-hypr-ws {
+    padding: 0 8px 0 6px;
+}
+#custom-hypr-win {
+    padding: 0 10px 0 6px;
+    color: #94a3b8;
+}
+
+#clock {
+    padding: 0 8px;
+    color: #f8fafc;
+    font-weight: 600;
+}
+
+#custom-sys {
+    padding: 0 10px;
+    color: #94a3b8;
+}
+#custom-sys.warm { color: #fbbf24; }
+#custom-sys.hot { color: #f43f5e; }
+
 #custom-media {
-    background-color: rgba(0, 0, 0, 0.90);
-    border: 1px solid rgba(56, 189, 248, 0.28);
-    border-radius: 16px;
-    padding: 3px 14px;
+    border-left: 1px solid rgba(56, 189, 248, 0.24);
+    padding: 0 8px 0 12px;
+    margin-left: 4px;
     color: #e2e8f0;
     transition: all 140ms ease-out;
 }
 #custom-media.playing {
     color: #f8fafc;
-    border-color: rgba(56, 189, 248, 0.42);
 }
 #custom-media.playing.spotify {
-    border-color: rgba(34, 197, 94, 0.42);
+    color: #86efac;
 }
 #custom-media.paused {
     color: #94a3b8;
-    border-color: rgba(148, 163, 184, 0.22);
 }
 #custom-media:hover {
     color: #38bdf8;
-    border-color: rgba(56, 189, 248, 0.65);
 }
 #custom-media.empty {
-    background-color: transparent;
     border: none;
     padding: 0;
+    margin: 0;
 }
 
 #pulseaudio, #network, #battery, #tray {

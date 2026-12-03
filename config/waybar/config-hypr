@@ -13,9 +13,11 @@
         "custom/hypr-win"
     ],
     "modules-center": [
+        "clock",
         "custom/media"
     ],
     "modules-right": [
+        "custom/sys",
         "pulseaudio",
         "network",
         "battery",
@@ -23,15 +25,21 @@
         "custom/menu"
     ],
     "custom/hypr-ws": {
-        "exec": "hyprctl activeworkspace -j 2>/dev/null | python3 -c 'import sys,json; print(json.load(sys.stdin).get(\"id\",1))'",
+        "exec": "python3 -c 'import json,subprocess; ws={w[\"id\"]:w[\"windows\"] for w in json.loads(subprocess.check_output([\"hyprctl\",\"workspaces\",\"-j\"]))}; act=json.loads(subprocess.check_output([\"hyprctl\",\"activeworkspace\",\"-j\"])).get(\"id\",1); ids=sorted(set([1,2,3,4])|set(ws)); print(\"  \".join(f\"<b><span color=\\\"#38bdf8\\\">{i}</span></b>\" if i==act else (f\"<span color=\\\"#e2e8f0\\\">{i}</span>\" if ws.get(i,0)>0 else f\"<span color=\\\"#475569\\\">{i}</span>\") for i in ids))'",
         "interval": 1,
         "on-click": "hyprctl dispatch workspace 1",
         "on-scroll-up": "hyprctl dispatch workspace e-1",
         "on-scroll-down": "hyprctl dispatch workspace e+1"
     },
     "custom/hypr-win": {
-        "exec": "hyprctl activewindow -j 2>/dev/null | python3 -c 'import sys,json; t=json.load(sys.stdin).get(\"title\",\"\"); print(t[:32]+\"…\" if len(t)>32 else t)'",
+        "exec": "hyprctl activewindow -j 2>/dev/null | python3 -c 'import sys,json,html; t=json.load(sys.stdin).get(\"title\",\"\"); t=t[:42]+\"…\" if len(t)>42 else t; print(html.escape(t))'",
         "interval": 1
+    },
+    "clock": {
+        "interval": 15,
+        "format": "  {:%H:%M  •  %d %b %a}",
+        "tooltip-format": "<big>{:%Y %B}</big>\n<tt><small>{calendar}</small></tt>",
+        "on-click": "/home/furkan/.local/bin/ff-panel &"
     },
     "custom/media": {
         "exec": "/home/furkan/.local/bin/ff-media",
@@ -59,16 +67,23 @@
         "tooltip": false,
         "on-click": "/home/furkan/.local/bin/ff-win-action close"
     },
+    "custom/sys": {
+        "exec": "/home/furkan/.local/bin/ff-bar-sys",
+        "return-type": "json",
+        "interval": 2,
+        "on-click": "/home/furkan/.local/bin/ff-panel &"
+    },
     "pulseaudio": {
-        "format": "  {volume}%",
-        "format-muted": "  Muted",
+        "format": "   {volume}%",
+        "format-muted": "   Muted",
         "on-click": "/home/furkan/.local/bin/ff-audio &"
     },
     "network": {
         "interval": 5,
-        "format-wifi": "  {essid}",
-        "format-ethernet": "󰈀  {ifname}",
-        "format-disconnected": "󰖪  Offline",
+        "format-wifi": "   {essid}",
+        "format-ethernet": "󰈀   USB Ağ",
+        "format-disconnected": "󰖪   Offline",
+        "tooltip-format": "{ifname} • {ipaddr}/{cidr}",
         "on-click": "/home/furkan/.local/bin/ff-panel &"
     },
     "battery": {
