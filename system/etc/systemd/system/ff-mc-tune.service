@@ -1,0 +1,7 @@
+[Unit]
+Description=Update Minecraft battery/AC profile
+
+[Service]
+Type=oneshot
+User=furkan
+ExecStart=/home/furkan/.local/bin/ff-mc-tune auto

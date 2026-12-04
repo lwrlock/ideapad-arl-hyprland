@@ -1,0 +1,22 @@
+# PCIe ASPM powersupersave for all devices
+ACTION=="add", SUBSYSTEM=="pci", ATTR{power/control}="auto"
+# NVMe APST
+ACTION=="add", SUBSYSTEM=="nvme", ATTR{power/control}="auto"
+# Keep Intel Bluetooth (8087) and input devices always ON
+ACTION=="add", SUBSYSTEM=="usb", ATTR{idVendor}=="8087", TEST=="power/control", ATTR{power/control}="on"
+# USB autosuspend for idle non-input, non-bluetooth devices only
+ACTION=="add", SUBSYSTEM=="usb", ATTR{bInterfaceClass}!="03", ATTR{idVendor}!="373b", ATTR{idVendor}!="8087", ENV{ID_INPUT_MOUSE}!="1", TEST=="power/control", ATTR{power/control}="auto"
+# Intel RAPL energy telemetry readable by user-space extensions and tools
+ACTION=="add|change", SUBSYSTEM=="powercap", RUN+="/bin/chmod 0444 /sys$devpath/energy_uj"
+# AC adapter changes trigger power profile apply
+SUBSYSTEM=="power_supply", ENV{POWER_SUPPLY_TYPE}=="Mains", ACTION=="change", TAG+="systemd", ENV{SYSTEMD_WANTS}+="ff-power-apply.service ff-mc-tune.service"
+# Lenovo fallback used by 83JK firmware (ACAD)
+SUBSYSTEM=="power_supply", KERNEL=="ACAD", ACTION=="change", TAG+="systemd", ENV{SYSTEMD_WANTS}+="ff-power-apply.service ff-mc-tune.service"
+
+# Keep ONLY Synaptics touchpad controller (0000:00:15.0 / i2c_designware.0) awake; let idle I2C buses suspend
+ACTION=="add", SUBSYSTEM=="pci", KERNEL=="0000:00:15.0", ATTR{power/control}="on"
+ACTION=="add", SUBSYSTEM=="i2c", KERNEL=="i2c-SYNA*", ATTR{power/control}="on"
+
+# ST VL53L1 ToF Human Presence Sensor on Intel ISH (8087:0AC2)
+SUBSYSTEM=="hidraw", KERNELS=="*8087:0AC2*", MODE="0660", GROUP="plugdev", TAG+="uaccess"
+ACTION=="add", SUBSYSTEM=="platform", KERNEL=="i2c_designware.0", TEST=="power/control", ATTR{power/control}="on"
