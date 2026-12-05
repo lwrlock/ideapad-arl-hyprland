@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+rsync -a --delete --exclude='.git' --exclude='.obsidian/workspace*' /home/furkan/ObsidianBrain/ /home/furkan/.agy-backup/ObsidianBrain/ 2>/dev/null || true
+
+for repo in /home/furkan/ideapad-arl-hyprland /home/furkan/ff-power-manager /home/furkan/ideapad-arl-kernel /home/furkan/.agy-backup; do
+    [ -d "$repo/.git" ] || continue
+    echo "=== $(basename "$repo") ==="
+    git -C "$repo" add -A
+    if ! git -C "$repo" diff --cached --quiet; then
+        git -C "$repo" commit -m "Sync updates ($(date '+%Y-%m-%d %H:%M'))"
+    fi
+    ahead=$(git -C "$repo" rev-list --count @{u}..HEAD 2>/dev/null || echo 0)
+    if [ "${ahead:-0}" -gt 0 ]; then
+        git -C "$repo" push
+    else
+        echo "  Güncel."
+    fi
+done

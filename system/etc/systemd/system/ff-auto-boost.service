@@ -1,0 +1,14 @@
+[Unit]
+Description=FF Power Manager Auto-Boost Daemon
+After=ff-power-apply.service
+
+[Service]
+Type=simple
+Environment=PYTHONPATH=/usr/local/lib/ff-power-manager
+ExecStart=/usr/bin/python3 -m fpm.auto_boost
+Restart=on-failure
+RestartSec=5
+Nice=10
+
+[Install]
+WantedBy=multi-user.target

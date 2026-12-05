@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Battery-aware wrapper for Steam/Proton/Native games (60 FPS on battery, 120 FPS on AC)
+set -euo pipefail
+
+ON_AC=0
+for f in /sys/class/power_supply/AC*/online; do
+    if [ -r "$f" ] && [ "$(cat "$f" 2>/dev/null)" = "1" ]; then
+        ON_AC=1
+        break
+    fi
+done
+
+if [ "$ON_AC" -eq 1 ]; then
+    export DXVK_FRAME_RATE="${DXVK_FRAME_RATE:-120}"
+    export MANGOHUD_CONFIG="${MANGOHUD_CONFIG:-fps_limit=120}"
+else
+    export DXVK_FRAME_RATE="${DXVK_FRAME_RATE:-60}"
+    export MANGOHUD_CONFIG="${MANGOHUD_CONFIG:-fps_limit=60}"
+fi
+
+if command -v gamemoderun >/dev/null 2>&1; then
+    exec gamemoderun "$@"
+fi
+exec "$@"

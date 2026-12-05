@@ -22,6 +22,25 @@ typedef struct {
 } AxisInfo;
 
 static AxisInfo ax[ABS_CNT];
+static double cfg_left_dz = 0.04, cfg_right_dz = 0.035;
+static double cfg_left_gamma = 1.18, cfg_right_gamma = 1.35;
+static double cfg_diag_boost = 0.12;
+
+static void load_config(void) {
+    FILE *f = fopen("/home/furkan/.config/ff-clutch-pro.conf", "r");
+    if (!f) return;
+    char line[128];
+    while (fgets(line, sizeof(line), f)) {
+        if (line[0] == '#' || line[0] == '\n') continue;
+        double v;
+        if (sscanf(line, "left_dz=%lf", &v) == 1 && v >= 0.0 && v <= 0.4) cfg_left_dz = v;
+        else if (sscanf(line, "right_dz=%lf", &v) == 1 && v >= 0.0 && v <= 0.4) cfg_right_dz = v;
+        else if (sscanf(line, "left_gamma=%lf", &v) == 1 && v >= 0.5 && v <= 3.0) cfg_left_gamma = v;
+        else if (sscanf(line, "right_gamma=%lf", &v) == 1 && v >= 0.5 && v <= 3.0) cfg_right_gamma = v;
+        else if (sscanf(line, "diag_boost=%lf", &v) == 1 && v >= 0.0 && v <= 0.4) cfg_diag_boost = v;
+    }
+    fclose(f);
+}
 
 static inline double clampd(double v, double lo, double hi) {
     return v < lo ? lo : (v > hi ? hi : v);
@@ -40,7 +59,7 @@ static void shape_stick(double rx, double ry, double dz, double gamma, int *out_
     double uy = ry / r;
     /* Gentle diagonal reach boost so square/under-reaching 3rd-party sticks hit full diagonals cleanly */
     double max_comp = fmax(fabs(ux), fabs(uy));
-    double diag_boost = 1.0 + 0.12 * (1.0 - max_comp);
+    double diag_boost = 1.0 + cfg_diag_boost * (1.0 - max_comp);
     double fx = clampd(ux * rc * diag_boost, -1.0, 1.0);
     double fy = clampd(uy * rc * diag_boost, -1.0, 1.0);
     *out_x = (int)lrint(fx * 32767.0);
@@ -89,6 +108,7 @@ int main(int argc, char **argv) {
 
     signal(SIGINT, on_sig);
     signal(SIGTERM, on_sig);
+    load_config();
 
     int pfd = open(argv[1], O_RDWR | O_NONBLOCK);
     if (pfd < 0) {
@@ -235,14 +255,14 @@ int main(int argc, char **argv) {
                 } else if (ev.type == EV_SYN && ev.code == SYN_REPORT) {
                     if (dirty_l) {
                         int sx, sy;
-                        shape_stick(norm_axis(ABS_X, ax[ABS_X].raw_val), norm_axis(ABS_Y, ax[ABS_Y].raw_val), 0.04, 1.18, &sx, &sy);
+                        shape_stick(norm_axis(ABS_X, ax[ABS_X].raw_val), norm_axis(ABS_Y, ax[ABS_Y].raw_val), cfg_left_dz, cfg_left_gamma, &sx, &sy);
                         if (sx != last_lx) { emit(ufd, EV_ABS, ABS_X, sx); last_lx = sx; }
                         if (sy != last_ly) { emit(ufd, EV_ABS, ABS_Y, sy); last_ly = sy; }
                         dirty_l = 0;
                     }
                     if (dirty_r) {
                         int sx, sy;
-                        shape_stick(norm_axis(ABS_RX, ax[ABS_RX].raw_val), norm_axis(ABS_RY, ax[ABS_RY].raw_val), 0.035, 1.35, &sx, &sy);
+                        shape_stick(norm_axis(ABS_RX, ax[ABS_RX].raw_val), norm_axis(ABS_RY, ax[ABS_RY].raw_val), cfg_right_dz, cfg_right_gamma, &sx, &sy);
                         if (sx != last_rx) { emit(ufd, EV_ABS, ABS_RX, sx); last_rx = sx; }
                         if (sy != last_ry) { emit(ufd, EV_ABS, ABS_RY, sy); last_ry = sy; }
                         dirty_r = 0;

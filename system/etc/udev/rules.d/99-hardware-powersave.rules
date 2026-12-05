@@ -20,3 +20,6 @@ ACTION=="add", SUBSYSTEM=="i2c", KERNEL=="i2c-SYNA*", ATTR{power/control}="on"
 # ST VL53L1 ToF Human Presence Sensor on Intel ISH (8087:0AC2)
 SUBSYSTEM=="hidraw", KERNELS=="*8087:0AC2*", MODE="0660", GROUP="plugdev", TAG+="uaccess"
 ACTION=="add", SUBSYSTEM=="platform", KERNEL=="i2c_designware.0", TEST=="power/control", ATTR{power/control}="on"
+
+# Chicony Integrated Camera autosuspend
+ACTION=="add", SUBSYSTEM=="usb", ATTRS{idVendor}=="04f2", TEST=="power/control", ATTR{power/control}="auto"

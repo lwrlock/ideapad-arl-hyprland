@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+"""Lightweight battery drain & low-battery notifier (30s check, zero wakeups on AC)."""
+import glob
+import os
+import signal
+import subprocess
+import sys
+import time
+
+
+def read_int(path: str) -> int | None:
+    try:
+        with open(path) as f:
+            return int(f.read().strip())
+    except Exception:
+        return None
+
+
+def on_ac() -> bool:
+    return any(read_int(p) == 1 for p in glob.glob("/sys/class/power_supply/AC*/online"))
+
+
+def top_cpu_procs() -> str:
+    out = subprocess.run(["ps", "-eo", "pcpu,comm", "--sort=-pcpu", "--no-headers"], capture_output=True, text=True).stdout
+    lines = []
+    for l in out.splitlines()[:2]:
+        parts = l.split(None, 1)
+        if len(parts) == 2:
+            lines.append(f"{parts[1]} ({parts[0]}%)")
+    return ", ".join(lines)
+
+
+def main() -> None:
+    signal.signal(signal.SIGINT, lambda *_: sys.exit(0))
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    last_low_warn = 0.0
+    last_high_warn = 0.0
+    high_streak = 0
+
+    while True:
+        time.sleep(30)
+        if on_ac():
+            high_streak = 0
+            continue
+        cap = None
+        pwr_uw = None
+        for b in glob.glob("/sys/class/power_supply/BAT*"):
+            cap = read_int(os.path.join(b, "capacity"))
+            pwr_uw = read_int(os.path.join(b, "power_now"))
+            if cap is not None:
+                break
+        now = time.monotonic()
+        if cap is not None and cap <= 15 and now - last_low_warn > 300:
+            subprocess.run(["notify-send", "-u", "critical", "-t", "5000", f"Düşük Pil (%{cap})", "Şarja takın veya `eco` modunu açın"], stderr=subprocess.DEVNULL)
+            last_low_warn = now
+        if pwr_uw is not None and pwr_uw > 22_000_000:
+            high_streak += 1
+            if high_streak >= 2 and now - last_high_warn > 300:
+                w = pwr_uw / 1e6
+                subprocess.run(["notify-send", "-t", "4000", f"Yüksek Pil Tüketimi ({w:.1f}W)", f"En yoğun: {top_cpu_procs()}"], stderr=subprocess.DEVNULL)
+                last_high_warn = now
+        else:
+            high_streak = 0
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+OUT_DIR="${HOME}/Videos/Recordings"
+mkdir -p "$OUT_DIR"
+
+if pgrep -x wf-recorder >/dev/null 2>&1; then
+    pkill -INT -x wf-recorder
+    notify-send -t 2500 "Ekran Kaydı" "Kayıt durduruldu ve $OUT_DIR klasörüne kaydedildi"
+    exit 0
+fi
+
+FILE="${OUT_DIR}/rec-$(date +%Y%m%d-%H%M%S).mp4"
+notify-send -t 2000 "Ekran Kaydı" "Donanımsal VA-API kaydı başladı (Durdurmak için Super+R)"
+nohup wf-recorder -d /dev/dri/renderD128 -c h264_vaapi -f "$FILE" >/dev/null 2>&1 </dev/null &
