@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+"""Unified dev/work mode & live system telemetry CLI: ff-dev-env [status|eco|ai|drone|game]."""
+import glob
+import os
+import subprocess
+import sys
+
+
+def read_val(path: str, default: str = "?") -> str:
+    try:
+        with open(path) as f:
+            return f.read().strip()
+    except Exception:
+        return default
+
+
+def get_power_w() -> str:
+    for p in glob.glob("/sys/class/power_supply/BAT*/power_now"):
+        v = read_val(p, "")
+        if v.isdigit():
+            return f"{int(v) / 1e6:.2f}W"
+    return "AC"
+
+
+def get_temp_c() -> str:
+    for p in glob.glob("/sys/class/hwmon/hwmon*/name"):
+        if read_val(p) == "coretemp":
+            t = read_val(os.path.join(os.path.dirname(p), "temp1_input"), "")
+            if t.isdigit():
+                return f"{int(t) // 1000}°C"
+    return "?"
+
+
+def cmd_status() -> None:
+    ac = any(read_val(p) == "1" for p in glob.glob("/sys/class/power_supply/AC*/online"))
+    kernel = os.uname().release
+    prof = read_val("/sys/firmware/acpi/platform_profile")
+    epp = read_val("/sys/devices/system/cpu/cpufreq/policy0/energy_performance_preference")
+    gpu_cur = read_val("/sys/class/drm/card0/device/tile0/gt0/freq0/cur_freq")
+    gpu_pm = read_val("/sys/class/drm/card0/device/power/control")
+    c3_dis = read_val("/sys/devices/system/cpu/cpu0/cpuidle/state3/disable")
+    print(f"Kernel   : {kernel}")
+    print(f"Güç      : {'Şarj (AC)' if ac else 'Pil'} | Çekim: {get_power_w()} | Profil: {prof} | EPP: {epp}")
+    print(f"GPU/CPU  : Xe {gpu_cur} MHz (PM={gpu_pm}) | Temp: {get_temp_c()} | C3_disable={c3_dis}")
+    print("--- Ollama Modelleri ---")
+    subprocess.run(["ollama", "ps"], check=False)
+    print("--- Git Repoları ---")
+    for repo in ("/home/furkan/ideapad-arl-hyprland", "/home/furkan/ff-power-manager", "/home/furkan/ideapad-arl-kernel"):
+        if os.path.isdir(repo):
+            st = subprocess.run(["git", "-C", repo, "status", "-sb"], capture_output=True, text=True).stdout.strip().splitlines()
+            print(f"  {os.path.basename(repo):22s} {st[0] if st else ''} (dirty={max(0, len(st)-1)})")
+
+
+def main() -> None:
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "status"
+    if cmd == "status":
+        cmd_status()
+    elif cmd == "eco":
+        subprocess.run(["ollama", "stop", "local-scout:latest"], stderr=subprocess.DEVNULL)
+        subprocess.run(["ollama", "stop", "local-analyst:latest"], stderr=subprocess.DEVNULL)
+        subprocess.run(["ollama", "stop", "local-expert:latest"], stderr=subprocess.DEVNULL)
+        subprocess.run(["powerprofilesctl", "set", "power-saver"], stderr=subprocess.DEVNULL)
+        subprocess.run(["/home/furkan/.local/bin/ff-mc-tune", "battery"], stderr=subprocess.DEVNULL)
+        print("ECO modu aktif: Ollama modelleri boşaltıldı, power-saver + MC 60Hz min-W uygulandı.")
+    elif cmd == "drone":
+        subprocess.Popen(["/home/furkan/.local/bin/ff-drone-menu"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    elif cmd == "game":
+        subprocess.run(["/home/furkan/.local/bin/ff-game-mode"], check=False)
+    elif cmd == "ai":
+        subprocess.run(["ollama", "list"], check=False)
+    else:
+        print("Kullanım: ff-dev-env [status|eco|ai|drone|game]")
+
+
+if __name__ == "__main__":
+    main()
