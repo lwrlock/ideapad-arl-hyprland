@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Run Sober with WireGuard active ONLY for the duration of Sober
+set -euo pipefail
+
+WG_CONF="/etc/wireguard/sober.conf"
+WG_ACTIVE=0
+
+cleanup() {
+    if [ "$WG_ACTIVE" -eq 1 ]; then
+        sudo -n /usr/bin/wg-quick down sober >/dev/null 2>&1 || true
+    fi
+}
+trap cleanup EXIT INT TERM
+
+if [ -r "$WG_CONF" ]; then
+    if sudo -n /usr/bin/wg-quick up sober >/dev/null 2>&1; then
+        WG_ACTIVE=1
+    else
+        notify-send -a "Sober" -u critical "WireGuard Başlatılamadı" "sober.conf kontrol et" 2>/dev/null || true
+    fi
+else
+    notify-send -a "Sober" "WireGuard Profili Eksik" "/etc/wireguard/sober.conf bulunamadı; VPN olmadan açılıyor." 2>/dev/null || true
+fi
+
+/usr/bin/flatpak run --branch=stable --arch=x86_64 --command=sober org.vinegarhq.Sober "$@"
