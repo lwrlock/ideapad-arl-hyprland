@@ -16,14 +16,14 @@ PID_FILE = "/tmp/ff-osd.pid"
 CSS = b"""
 window { background-color: transparent; }
 .osd {
-    background-color: #050507;
-    border: 1px solid #27272a;
+    background-color: rgba(10, 12, 20, 0.86);
+    border: 1px solid rgba(167, 139, 250, 0.36);
     border-radius: 99px;
     padding: 8px 16px;
 }
 .lbl { color: #f8fafc; font-weight: 600; font-size: 12px; }
-progressbar trough { min-height: 6px; min-width: 130px; background-color: #18181b; border-radius: 99px; }
-progressbar progress { min-height: 6px; background-color: #f8fafc; border-radius: 99px; }
+progressbar trough { min-height: 6px; min-width: 130px; background-color: rgba(255, 255, 255, 0.10); border-radius: 99px; }
+progressbar progress { min-height: 6px; background-image: linear-gradient(90deg, #7dd3fc, #a78bfa); border-radius: 99px; }
 """
 
 
