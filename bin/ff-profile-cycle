@@ -1,0 +1,41 @@
+#!/bin/bash
+# Instant Waybar interaction helper for Hyprland/Sway (power profile & live 60/120Hz)
+cur_hz() {
+    if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
+        hyprctl monitors -j 2>/dev/null | python3 -c '
+import sys, json
+for m in json.load(sys.stdin):
+    if m.get("focused") or m.get("name") == "eDP-1":
+        print(f"{int(round(m.get(\"refreshRate\", 120)))} Hz")
+        break
+' 2>/dev/null || echo "120 Hz"
+    else
+        echo "120 Hz"
+    fi
+}
+
+case "$1" in
+    get-refresh)
+        cur_hz
+        ;;
+    profile)
+        cur=$(powerprofilesctl get 2>/dev/null || echo balanced)
+        case "$cur" in
+            power-saver) next="balanced"; label="Dengeli (Balanced)" ;;
+            balanced) next="performance"; label="Performans (Performance)" ;;
+            *) next="power-saver"; label="Güç Tasarrufu (Power Saver)" ;;
+        esac
+        powerprofilesctl set "$next" 2>/dev/null || true
+        notify-send -a "FF Power" -t 1800 "Güç Profili" "$label" 2>/dev/null || true
+        pkill -SIGRTMIN+8 waybar 2>/dev/null || true
+        ;;
+    refresh)
+        hz=$(cur_hz)
+        if echo "$hz" | grep -q "60"; then
+            hyprctl keyword monitor "eDP-1,2880x1800@120,0x0,1.5" >/dev/null 2>&1
+        else
+            hyprctl keyword monitor "eDP-1,2880x1800@60,0x0,1.5" >/dev/null 2>&1
+        fi
+        pkill -SIGRTMIN+9 waybar 2>/dev/null || true
+        ;;
+esac

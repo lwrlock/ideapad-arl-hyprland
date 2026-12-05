@@ -81,14 +81,17 @@
         "format-ethernet": "󰈀",
         "format-disconnected": "󰖪",
         "tooltip-format": "{ifname} • {essid} {ipaddr}/{cidr}",
-        "on-click": "/home/furkan/.local/bin/ff-panel &"
+        "on-click": "/home/furkan/.local/bin/ff-wifi-menu &",
+        "on-click-right": "nm-connection-editor &"
     },
     "battery": {
         "interval": 5,
         "format": "{icon}  {capacity}%",
         "format-charging": "  {capacity}%",
-        "tooltip-format": "{capacity}% • {power:.1f}W • {timeTo}",
-        "format-icons": ["", "", "", "", ""]
+        "tooltip-format": "{capacity}% • {power:.1f}W • {timeTo}\nSol tık: Güç profili değiştir | Sağ tık: FF Power Manager",
+        "format-icons": ["", "", "", "", ""],
+        "on-click": "/home/furkan/.local/bin/ff-profile-cycle profile &",
+        "on-click-right": "ff-power-manager &"
     },
     "tray": {
         "icon-size": 15,

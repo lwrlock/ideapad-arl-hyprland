@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""Quick wofi Wi-Fi menu backed by nmcli."""
+
+import subprocess
+import sys
+
+
+def run(cmd, stdin=None):
+    return subprocess.run(
+        cmd, input=stdin, text=True, capture_output=True, check=False
+    )
+
+
+def notify(title, body=""):
+    run(["notify-send", "-a", "Wi-Fi", title, body])
+
+
+def list_wifi():
+    res = run([
+        "nmcli", "-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY", "dev", "wifi", "list"
+    ])
+    seen = set()
+    entries = []
+    active_ssid = None
+    for line in res.stdout.splitlines():
+        parts = line.split(":")
+        if len(parts) < 4:
+            continue
+        in_use, ssid, sig, sec = parts[0], parts[1].strip(), parts[2], ":".join(parts[3:])
+        if not ssid or ssid in seen:
+            continue
+        seen.add(ssid)
+        is_active = in_use == "*"
+        if is_active:
+            active_ssid = ssid
+        lock = "🔒" if sec and sec != "--" else "🔓"
+        prefix = "● " if is_active else "  "
+        entries.append((f"{prefix}{ssid}  ({sig}% {lock})", ssid, is_active, sec))
+    return entries, active_ssid
+
+
+def main():
+    entries, active_ssid = list_wifi()
+    lines = ["↻ Aglari Yenile"]
+    if active_ssid:
+        lines.append(f"✕ Baglantiyi Kes ({active_ssid})")
+    lines.extend(label for label, _, _, _ in entries)
+
+    pick = run(
+        ["wofi", "--dmenu", "--prompt", "Wi-Fi", "--width", "420", "--height", "360"],
+        stdin="\n".join(lines) + "\n",
+    )
+    choice = pick.stdout.strip()
+    if not choice:
+        return
+
+    if choice.startswith("↻"):
+        run(["nmcli", "dev", "wifi", "rescan"])
+        main()
+        return
+
+    if choice.startswith("✕") and active_ssid:
+        res = run(["nmcli", "con", "down", active_ssid])
+        notify("Wi-Fi Kesildi" if res.returncode == 0 else "Hata", active_ssid)
+        return
+
+    for label, ssid, is_active, sec in entries:
+        if label == choice:
+            if is_active:
+                res = run(["nmcli", "con", "down", ssid])
+                notify("Wi-Fi Kesildi" if res.returncode == 0 else "Hata", ssid)
+                return
+            res = run(["nmcli", "dev", "wifi", "connect", ssid])
+            if res.returncode != 0 and sec and sec != "--":
+                pw = run(
+                    ["wofi", "--dmenu", "--password", "--prompt", f"Sifre: {ssid}", "--width", "380", "--height", "120"],
+                    stdin="",
+                ).stdout.strip()
+                if not pw:
+                    return
+                res = run(["nmcli", "dev", "wifi", "connect", ssid, "password", pw])
+            if res.returncode == 0:
+                notify("Wi-Fi Baglandi", ssid)
+            else:
+                notify("Wi-Fi Baglanamadi", res.stderr.strip() or ssid)
+            return
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as exc:
+        notify("Wi-Fi Menu Hatasi", str(exc))
+        sys.exit(1)
