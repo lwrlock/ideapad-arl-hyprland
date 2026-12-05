@@ -1,0 +1,61 @@
+#!/usr/bin/env python3
+"""Event-driven Waybar Hyprland workspace widget (0 idle wakeups via .socket2.sock)."""
+import json
+import os
+import socket
+import subprocess
+import sys
+
+
+def render() -> str:
+    try:
+        ws_raw = subprocess.check_output(["hyprctl", "workspaces", "-j"], text=True, timeout=1.0)
+        act_raw = subprocess.check_output(["hyprctl", "activeworkspace", "-j"], text=True, timeout=1.0)
+        ws = {w["id"]: w["windows"] for w in json.loads(ws_raw) if w["id"] > 0}
+        act = json.loads(act_raw).get("id", 1)
+    except Exception:
+        return "1  2  3  4"
+    ids = sorted(set([1, 2, 3, 4]) | set(ws))
+    return "  ".join(
+        f'<b><span color="#38bdf8">{i}</span></b>'
+        if i == act
+        else (f'<span color="#e2e8f0">{i}</span>' if ws.get(i, 0) > 0 else f'<span color="#475569">{i}</span>')
+        for i in ids
+    )
+
+
+def emit(s: str) -> None:
+    try:
+        sys.stdout.write(s + "\n")
+        sys.stdout.flush()
+    except BrokenPipeError:
+        sys.exit(0)
+
+
+def main() -> None:
+    last = render()
+    emit(last)
+    sig = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE", "")
+    xdg = os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
+    sock_path = f"{xdg}/hypr/{sig}/.socket2.sock"
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    s.connect(sock_path)
+    buf = ""
+    while True:
+        chunk = s.recv(4096)
+        if not chunk:
+            break
+        buf += chunk.decode("utf-8", errors="ignore")
+        if "\n" not in buf:
+            continue
+        lines = buf.split("\n")
+        buf = lines.pop()
+        if any(l.startswith(("workspace>>", "focusedmon>>", "createworkspace>>", "destroyworkspace>>", "openwindow>>", "closewindow>>", "movewindow>>")) for l in lines):
+            cur = render()
+            if cur != last:
+                last = cur
+                emit(cur)
+
+
+if __name__ == "__main__":
+    main()

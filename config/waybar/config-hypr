@@ -25,15 +25,13 @@
         "custom/menu"
     ],
     "custom/hypr-ws": {
-        "exec": "python3 -c 'import json,subprocess; ws={w[\"id\"]:w[\"windows\"] for w in json.loads(subprocess.check_output([\"hyprctl\",\"workspaces\",\"-j\"])) if w[\"id\"]>0}; act=json.loads(subprocess.check_output([\"hyprctl\",\"activeworkspace\",\"-j\"])).get(\"id\",1); ids=sorted(set([1,2,3,4])|set(ws)); print(\"  \".join(f\"<b><span color=\\\"#38bdf8\\\">{i}</span></b>\" if i==act else (f\"<span color=\\\"#e2e8f0\\\">{i}</span>\" if ws.get(i,0)>0 else f\"<span color=\\\"#475569\\\">{i}</span>\") for i in ids))'",
-        "interval": 1,
+        "exec": "/home/furkan/.local/bin/ff-hypr-ws",
         "on-click": "hyprctl dispatch workspace 1",
         "on-scroll-up": "hyprctl dispatch workspace e-1",
         "on-scroll-down": "hyprctl dispatch workspace e+1"
     },
     "custom/hypr-win": {
-        "exec": "hyprctl activewindow -j 2>/dev/null | python3 -c 'import sys,json,html; t=json.load(sys.stdin).get(\"title\",\"\"); t=t[:30]+\"…\" if len(t)>30 else t; print(html.escape(t))'",
-        "interval": 1
+        "exec": "/home/furkan/.local/bin/ff-hypr-win"
     },
     "clock": {
         "interval": 15,
@@ -69,7 +67,7 @@
     "custom/sys": {
         "exec": "/home/furkan/.local/bin/ff-bar-sys",
         "return-type": "json",
-        "interval": 2,
+        "interval": 5,
         "on-click": "/home/furkan/.local/bin/ff-panel &"
     },
     "pulseaudio": {

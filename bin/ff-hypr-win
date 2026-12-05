@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""Event-driven Waybar Hyprland active window title widget (0 idle wakeups via .socket2.sock)."""
+import html
+import json
+import os
+import socket
+import subprocess
+import sys
+
+
+def render() -> str:
+    try:
+        t = json.loads(subprocess.check_output(["hyprctl", "activewindow", "-j"], text=True, timeout=1.0)).get("title", "")
+    except Exception:
+        t = ""
+    t = t[:30] + "…" if len(t) > 30 else t
+    return html.escape(t)
+
+
+def emit(s: str) -> None:
+    try:
+        sys.stdout.write(s + "\n")
+        sys.stdout.flush()
+    except BrokenPipeError:
+        sys.exit(0)
+
+
+def main() -> None:
+    last = render()
+    emit(last)
+    sig = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE", "")
+    xdg = os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
+    sock_path = f"{xdg}/hypr/{sig}/.socket2.sock"
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    s.connect(sock_path)
+    buf = ""
+    while True:
+        chunk = s.recv(4096)
+        if not chunk:
+            break
+        buf += chunk.decode("utf-8", errors="ignore")
+        if "\n" not in buf:
+            continue
+        lines = buf.split("\n")
+        buf = lines.pop()
+        if any(l.startswith(("activewindow>>", "activewindowv2>>", "windowtitle>>", "workspace>>", "closewindow>>")) for l in lines):
+            cur = render()
+            if cur != last:
+                last = cur
+                emit(cur)
+
+
+if __name__ == "__main__":
+    main()
