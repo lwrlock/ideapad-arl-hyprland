@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
-# Run Sober with WireGuard active ONLY for the duration of Sober
+# Run Sober with user-space DPI bypass (ciadpi) active ONLY while Sober runs
 set -euo pipefail
 
+CIADPI_PID=""
 WG_ACTIVE=0
 
 cleanup() {
+    if [ -n "$CIADPI_PID" ]; then
+        kill "$CIADPI_PID" >/dev/null 2>&1 || true
+    fi
     if [ "$WG_ACTIVE" -eq 1 ]; then
         sudo -n /usr/bin/wg-quick down sober >/dev/null 2>&1 || true
     fi
@@ -13,8 +17,16 @@ trap cleanup EXIT INT TERM
 
 if sudo -n /usr/bin/wg-quick up sober >/dev/null 2>&1; then
     WG_ACTIVE=1
+    exec_args=()
 else
-    notify-send -a "Sober" -u critical "WireGuard Başlatılamadı" "sober.conf veya ağ bağlantısını kontrol et" 2>/dev/null || true
+    /usr/local/bin/ciadpi -i 127.0.0.1 -p 1080 -s1 -o1 -Ar -o1 -At -f-1 -r1+s -As >/dev/null 2>&1 &
+    CIADPI_PID=$!
+    sleep 0.2
+    exec_args=(
+        --env=ALL_PROXY=socks5h://127.0.0.1:1080
+        --env=HTTPS_PROXY=socks5h://127.0.0.1:1080
+        --env=HTTP_PROXY=socks5h://127.0.0.1:1080
+    )
 fi
 
-/usr/bin/flatpak run --branch=stable --arch=x86_64 --command=sober org.vinegarhq.Sober "$@"
+/usr/bin/flatpak run "${exec_args[@]}" --branch=stable --arch=x86_64 --command=sober org.vinegarhq.Sober "$@"
