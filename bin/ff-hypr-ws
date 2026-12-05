@@ -17,7 +17,7 @@ def render() -> str:
         return "1  2  3  4"
     ids = sorted(set([1, 2, 3, 4]) | set(ws))
     return "  ".join(
-        f'<b><span color="#38bdf8">{i}</span></b>'
+        f'<span background="#a78bfa38" color="#e0e7ff"><b> {i} </b></span>'
         if i == act
         else (f'<span color="#e2e8f0">{i}</span>' if ws.get(i, 0) > 0 else f'<span color="#475569">{i}</span>')
         for i in ids

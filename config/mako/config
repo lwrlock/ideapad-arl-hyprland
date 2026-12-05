@@ -1,9 +1,14 @@
-font=JetBrains Mono 10
-background-color=#0a0a0cee
-text-color=#e4e4e7
-border-color=#27272a
+font=Ubuntu 10
+background-color=#0a0c14cc
+text-color=#f1f5f9
+border-color=#a78bfa66
 border-size=1
-border-radius=8
-padding=12
+border-radius=12
+padding=12,16
 default-timeout=4500
 max-visible=4
+
+[urgency=high]
+border-color=#fb7185cc
+text-color=#ffffff
+default-timeout=8000
