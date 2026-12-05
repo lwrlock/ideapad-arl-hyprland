@@ -63,7 +63,7 @@ def update_sodium(threads: int) -> None:
         perf["use_entity_culling"] = True
         perf["use_fog_occlusion"] = True
         perf["use_block_face_culling"] = True
-        perf["use_no_error_g_l_context"] = True
+        perf["use_no_error_g_l_context"] = False
         perf["animate_only_visible_textures"] = True
         with open(sj, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=2)
@@ -95,7 +95,7 @@ def main() -> None:
 
     if on_ac:
         opts = {
-            "enableVsync": "true",
+            "enableVsync": "false",
             "maxFps": "120",
             "overrideWidth": "1920",
             "overrideHeight": "1200",
@@ -103,16 +103,16 @@ def main() -> None:
             "clouds": "1",
             "particles": "1",
             "entityShadows": "false",
-            "renderDistance": "14",
-            "simulationDistance": "8",
+            "renderDistance": "12",
+            "simulationDistance": "6",
             "entityDistanceScaling": "1.0",
-            "biomeBlendRadius": "2",
+            "biomeBlendRadius": "3",
             "mipmapLevels": "4",
         }
-        threads = 6
+        threads = 8
     else:
         opts = {
-            "enableVsync": "true",
+            "enableVsync": "false",
             "maxFps": "60",
             "overrideWidth": "1920",
             "overrideHeight": "1200",
