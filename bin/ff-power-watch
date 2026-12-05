@@ -36,10 +36,15 @@ def main() -> None:
     last_low_warn = 0.0
     last_high_warn = 0.0
     high_streak = 0
+    prev_ac = None
 
     while True:
+        cur_ac = on_ac()
+        if cur_ac != prev_ac:
+            prev_ac = cur_ac
+            subprocess.Popen(["/home/furkan/.local/bin/ff-hypr-power-sync"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         time.sleep(30)
-        if on_ac():
+        if cur_ac:
             high_streak = 0
             continue
         cap = None
