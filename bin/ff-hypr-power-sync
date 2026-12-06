@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Sync Hyprland VFR & cursor refresh rate with AC/Battery state (no OLED modeset flicker)
+# Sync Hyprland VFR, blur & cursor refresh rate with AC/Battery state (120Hz native, zero flicker)
 set -euo pipefail
 
 [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] || exit 0
 
 ON_AC=0
-for f in /sys/class/power_supply/AC*/online; do
+for f in /sys/class/power_supply/AC*/online /sys/class/power_supply/ucsi-source-psy-*/online; do
     if [ -r "$f" ] && [ "$(cat "$f" 2>/dev/null)" = "1" ]; then
         ON_AC=1
         break
@@ -13,9 +13,7 @@ for f in /sys/class/power_supply/AC*/online; do
 done
 
 if [ "$ON_AC" -eq 1 ]; then
-    hyprctl keyword misc:vfr false >/dev/null 2>&1 || true
-    hyprctl keyword cursor:min_refresh_rate 120 >/dev/null 2>&1 || true
+    hyprctl --batch "keyword misc:vfr false ; keyword cursor:min_refresh_rate 120 ; keyword decoration:blur:enabled true" >/dev/null 2>&1 || true
 else
-    hyprctl keyword misc:vfr true >/dev/null 2>&1 || true
-    hyprctl keyword cursor:min_refresh_rate 60 >/dev/null 2>&1 || true
+    hyprctl --batch "keyword misc:vfr true ; keyword cursor:min_refresh_rate 30 ; keyword decoration:blur:enabled false" >/dev/null 2>&1 || true
 fi

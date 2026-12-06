@@ -27,9 +27,9 @@ done
 
 if [ "$IS_ON_BATTERY" -eq 1 ]; then
     # Battery: unlock XHCI + LPSS deep SoC idle (2-3W idle), cool 40-48C chassis, crisp bursts
-    PL1=20000000
-    PL2=38000000
-    UNCORE_MAX=2400000
+    PL1=12000000
+    PL2=20000000
+    UNCORE_MAX=2000000
     XE_PROFILE="power_saving"
     EPP="balance_power"
     NVME_LAT="15000"
@@ -93,7 +93,7 @@ C3_VAL=0; for c3 in /sys/devices/system/cpu/cpu*/cpuidle/state3/disable; do [ -w
 
 # 4. PCIe ASPM L1.1/L1.2 + Runtime PM for SoC/GPU/xHCI/LPSS (key to breaking Package C2 lock)
 [ -w /sys/module/pcie_aspm/parameters/policy ] && echo "powersupersave" > /sys/module/pcie_aspm/parameters/policy 2>/dev/null || true
-for dev in 0000:00:02.0 0000:00:0d.0 0000:00:15.2 0000:00:15.3 0000:00:19.0 0000:00:19.1; do
+for dev in 0000:00:02.0 0000:00:0d.0 0000:00:15.2 0000:00:15.3 0000:00:19.0 0000:00:19.1 0000:00:1f.5; do
     [ -w "/sys/bus/pci/devices/$dev/power/control" ] && echo "auto" > "/sys/bus/pci/devices/$dev/power/control" 2>/dev/null || true
 done
 if [ -w /sys/bus/pci/devices/0000:00:15.0/power/autosuspend_delay_ms ]; then
@@ -182,9 +182,9 @@ fi
 # 99. Battery spike limiter: no boost-on-wakeup, cap burst freq/PL2 (restored on AC)
 if [ "$IS_ON_BATTERY" -eq 1 ]; then
     [ -w /sys/devices/system/cpu/intel_pstate/hwp_dynamic_boost ] && echo 0 > /sys/devices/system/cpu/intel_pstate/hwp_dynamic_boost 2>/dev/null
-    echo 25000000 > "$RAPL_DIR/constraint_1_power_limit_uw" 2>/dev/null || true
+    echo 20000000 > "$RAPL_DIR/constraint_1_power_limit_uw" 2>/dev/null || true
     for f in /sys/devices/system/cpu/cpu[0-9]*/cpufreq/scaling_max_freq; do
-        lim=3200000; hw=$(cat "${f%scaling_max_freq}cpuinfo_max_freq" 2>/dev/null || echo "$lim")
+        lim=2800000; hw=$(cat "${f%scaling_max_freq}cpuinfo_max_freq" 2>/dev/null || echo "$lim")
         [ "$hw" -lt "$lim" ] && lim=$hw
         echo "$lim" > "$f" 2>/dev/null || true
     done
@@ -196,3 +196,10 @@ else
         echo "$lim" > "$f" 2>/dev/null || true
     done
 fi
+
+# Cap Xe iGPU max_freq on Battery (1200 MHz) vs full 2350 MHz on AC
+for xf in /sys/class/drm/card0/device/tile0/gt*/freq0/max_freq; do
+    if [ -w "$xf" ]; then
+        [ "$IS_ON_BATTERY" -eq 1 ] && echo 1200 > "$xf" 2>/dev/null || echo 2350 > "$xf" 2>/dev/null || true
+    fi
+done

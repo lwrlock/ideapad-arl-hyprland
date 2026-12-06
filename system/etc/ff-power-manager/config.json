@@ -5,7 +5,7 @@
     "turbo": false,
     "wifi_power_save": true,
     "nvme_runtime_pm": "auto",
-    "gpu_runtime_pm": "on",
+    "gpu_runtime_pm": "auto",
     "pcie_aspm": "powersupersave",
     "usb_autosuspend": "auto",
     "audio_powersave": "on",

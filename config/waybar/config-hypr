@@ -67,7 +67,7 @@
     "custom/sys": {
         "exec": "/home/furkan/.local/bin/ff-bar-sys",
         "return-type": "json",
-        "interval": 5,
+        "interval": 15,
         "on-click": "/home/furkan/.local/bin/ff-panel &"
     },
     "pulseaudio": {
@@ -76,7 +76,7 @@
         "on-click": "/home/furkan/.local/bin/ff-audio &"
     },
     "network": {
-        "interval": 5,
+        "interval": 15,
         "format-wifi": "",
         "format-ethernet": "󰈀",
         "format-disconnected": "󰖪",
@@ -85,7 +85,7 @@
         "on-click-right": "nm-connection-editor &"
     },
     "battery": {
-        "interval": 5,
+        "interval": 10,
         "format": "{icon}  {capacity}%",
         "format-charging": "  {capacity}%",
         "tooltip-format": "{capacity}% • {power:.1f}W • {timeTo}\nSol tık: Güç profili değiştir | Sağ tık: FF Power Manager",
