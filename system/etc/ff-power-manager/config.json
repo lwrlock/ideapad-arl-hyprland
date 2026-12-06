@@ -1,15 +1,15 @@
 {
   "battery": {
-    "gnome_profile": "power-saver",
-    "epp": "power",
-    "turbo": false,
+    "gnome_profile": "balanced",
+    "epp": "balance_power",
+    "turbo": true,
     "wifi_power_save": true,
     "nvme_runtime_pm": "auto",
     "gpu_runtime_pm": "auto",
     "pcie_aspm": "powersupersave",
     "usb_autosuspend": "auto",
     "audio_powersave": "on",
-    "hwp_dynamic_boost": "off"
+    "hwp_dynamic_boost": "on"
   },
   "ac": {
     "gnome_profile": "balanced",

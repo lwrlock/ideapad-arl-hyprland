@@ -27,9 +27,9 @@ done
 
 if [ "$IS_ON_BATTERY" -eq 1 ]; then
     # Battery: unlock XHCI + LPSS deep SoC idle (2-3W idle), cool 40-48C chassis, crisp bursts
-    PL1=12000000
-    PL2=20000000
-    UNCORE_MAX=2000000
+    PL1=22000000
+    PL2=36000000
+    UNCORE_MAX=3200000
     XE_PROFILE="power_saving"
     EPP="balance_power"
     NVME_LAT="15000"
@@ -181,10 +181,10 @@ fi
 
 # 99. Battery spike limiter: no boost-on-wakeup, cap burst freq/PL2 (restored on AC)
 if [ "$IS_ON_BATTERY" -eq 1 ]; then
-    [ -w /sys/devices/system/cpu/intel_pstate/hwp_dynamic_boost ] && echo 0 > /sys/devices/system/cpu/intel_pstate/hwp_dynamic_boost 2>/dev/null
-    echo 20000000 > "$RAPL_DIR/constraint_1_power_limit_uw" 2>/dev/null || true
+    # keep hwp_dynamic_boost=1 for race-to-idle
+    echo 36000000 > "$RAPL_DIR/constraint_1_power_limit_uw" 2>/dev/null || true
     for f in /sys/devices/system/cpu/cpu[0-9]*/cpufreq/scaling_max_freq; do
-        lim=2800000; hw=$(cat "${f%scaling_max_freq}cpuinfo_max_freq" 2>/dev/null || echo "$lim")
+        lim=4400000; hw=$(cat "${f%scaling_max_freq}cpuinfo_max_freq" 2>/dev/null || echo "$lim")
         [ "$hw" -lt "$lim" ] && lim=$hw
         echo "$lim" > "$f" 2>/dev/null || true
     done
@@ -200,6 +200,6 @@ fi
 # Cap Xe iGPU max_freq on Battery (1200 MHz) vs full 2350 MHz on AC
 for xf in /sys/class/drm/card0/device/tile0/gt*/freq0/max_freq; do
     if [ -w "$xf" ]; then
-        [ "$IS_ON_BATTERY" -eq 1 ] && echo 1200 > "$xf" 2>/dev/null || echo 2350 > "$xf" 2>/dev/null || true
+        [ "$IS_ON_BATTERY" -eq 1 ] && echo 1600 > "$xf" 2>/dev/null || echo 2350 > "$xf" 2>/dev/null || true
     fi
 done

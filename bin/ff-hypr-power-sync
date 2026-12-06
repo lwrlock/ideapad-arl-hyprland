@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sync Hyprland ProMotion-style VFR (10-120Hz), blur & LP E-core pinning with AC/Battery state
+# Sync Hyprland VFR (60-120Hz snappy), blur & CPU affinity with AC/Battery state
 set -euo pipefail
 
 [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] || exit 0
@@ -14,8 +14,7 @@ done
 
 if [ "$ON_AC" -eq 1 ]; then
     hyprctl --batch "keyword misc:vfr false ; keyword cursor:min_refresh_rate 120 ; keyword decoration:blur:enabled true" >/dev/null 2>&1 || true
-    /home/furkan/.local/bin/ff-ecore-pin ac >/dev/null 2>&1 || true
 else
-    hyprctl --batch "keyword misc:vfr true ; keyword cursor:min_refresh_rate 10 ; keyword decoration:blur:enabled false" >/dev/null 2>&1 || true
-    /home/furkan/.local/bin/ff-ecore-pin battery >/dev/null 2>&1 || true
+    hyprctl --batch "keyword misc:vfr true ; keyword cursor:min_refresh_rate 60 ; keyword decoration:blur:enabled false" >/dev/null 2>&1 || true
 fi
+/home/furkan/.local/bin/ff-ecore-pin ac >/dev/null 2>&1 || true
