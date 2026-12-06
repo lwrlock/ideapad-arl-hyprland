@@ -1,0 +1,12 @@
+[Unit]
+Description=Ensure Bluetooth Controller is Always Connectable and Active
+After=bluetooth.service
+Wants=bluetooth.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/intel-bluetooth-fix
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target bluetooth.target graphical.target
