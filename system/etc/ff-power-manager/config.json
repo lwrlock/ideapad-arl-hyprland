@@ -1,0 +1,26 @@
+{
+  "battery": {
+    "gnome_profile": "power-saver",
+    "epp": "power",
+    "turbo": false,
+    "wifi_power_save": true,
+    "nvme_runtime_pm": "auto",
+    "gpu_runtime_pm": "on",
+    "pcie_aspm": "powersupersave",
+    "usb_autosuspend": "auto",
+    "audio_powersave": "on",
+    "hwp_dynamic_boost": "off"
+  },
+  "ac": {
+    "gnome_profile": "balanced",
+    "epp": "balance_performance",
+    "turbo": true,
+    "wifi_power_save": false,
+    "nvme_runtime_pm": "auto",
+    "gpu_runtime_pm": "system",
+    "pcie_aspm": "powersupersave",
+    "usb_autosuspend": "system",
+    "audio_powersave": "system",
+    "hwp_dynamic_boost": "on"
+  }
+}

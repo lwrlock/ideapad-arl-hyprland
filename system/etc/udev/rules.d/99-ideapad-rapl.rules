@@ -1,0 +1,1 @@
+ACTION=="change", SUBSYSTEM=="power_supply", ATTR{type}=="Mains|USB", RUN+="/bin/systemctl restart --no-block ff-power-apply.service ideapad-rapl-limits.service"
