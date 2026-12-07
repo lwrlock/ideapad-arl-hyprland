@@ -1,9 +1,10 @@
 [Desktop Entry]
 Name=WhatsApp
-Comment=Official WhatsApp Web (Zero Ban Risk)
-Exec=env LD_LIBRARY_PATH=/opt/hyprland/client-libs /usr/bin/firefox --new-window https://web.whatsapp.com
+Comment=Official WhatsApp Web App (Zero Ban Risk)
+Exec=env LD_LIBRARY_PATH=/opt/hyprland/client-libs MOZ_ENABLE_WAYLAND=1 /usr/bin/firefox --no-remote --profile /home/furkan/.mozilla/firefox-whatsapp --class whatsapp-web https://web.whatsapp.com
 Icon=whatsapp
 Terminal=false
 Type=Application
 Categories=Network;InstantMessaging;
+StartupWMClass=whatsapp-web
 StartupNotify=true
