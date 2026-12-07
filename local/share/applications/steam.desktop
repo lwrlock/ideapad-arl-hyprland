@@ -27,7 +27,7 @@ Comment[th]=โปรแกรมสำหรับจัดการและ�
 Comment[tr]=Steam üzerinden oyun oynama ve düzenleme uygulaması
 Comment[uk]=Програма для керування іграми та запуску ігор у Steam
 Comment[vi]=Ứng dụng để quản lý và chơi trò chơi trên Steam
-Exec=env MANGOHUD=1 GDK_SCALE=1 STEAM_FORCE_DESKTOPUI_SCALING=1.5 /usr/games/steam %U
+Exec=env MANGOHUD=1 GDK_SCALE=1 STEAM_FORCE_DESKTOPUI_SCALING=1.25 /usr/games/steam %U
 Icon=steam
 Terminal=false
 Type=Application
@@ -66,7 +66,7 @@ Name[th]=ร้านค้า
 Name[tr]=Mağaza
 Name[uk]=Крамниця
 Name[vi]=Cửa hàng
-Exec=env MANGOHUD=1 GDK_SCALE=1 STEAM_FORCE_DESKTOPUI_SCALING=1.5 /usr/games/steam steam://store
+Exec=env MANGOHUD=1 GDK_SCALE=1 STEAM_FORCE_DESKTOPUI_SCALING=1.25 /usr/games/steam steam://store
 
 [Desktop Action Community]
 Name=Community
@@ -96,7 +96,7 @@ Name[th]=ชุมชน
 Name[tr]=Topluluk
 Name[uk]=Спільнота
 Name[vi]=Cộng đồng
-Exec=env MANGOHUD=1 GDK_SCALE=1 STEAM_FORCE_DESKTOPUI_SCALING=1.5 /usr/games/steam steam://url/SteamIDControlPage
+Exec=env MANGOHUD=1 GDK_SCALE=1 STEAM_FORCE_DESKTOPUI_SCALING=1.25 /usr/games/steam steam://url/SteamIDControlPage
 
 [Desktop Action Library]
 Name=Library
@@ -126,7 +126,7 @@ Name[th]=คลัง
 Name[tr]=Kütüphane
 Name[uk]=Бібліотека
 Name[vi]=Thư viện
-Exec=env MANGOHUD=1 GDK_SCALE=1 STEAM_FORCE_DESKTOPUI_SCALING=1.5 /usr/games/steam steam://open/games
+Exec=env MANGOHUD=1 GDK_SCALE=1 STEAM_FORCE_DESKTOPUI_SCALING=1.25 /usr/games/steam steam://open/games
 
 [Desktop Action Servers]
 Name=Servers
@@ -156,7 +156,7 @@ Name[th]=เซิร์ฟเวอร์
 Name[tr]=Sunucular
 Name[uk]=Сервери
 Name[vi]=Máy chủ
-Exec=env MANGOHUD=1 GDK_SCALE=1 STEAM_FORCE_DESKTOPUI_SCALING=1.5 /usr/games/steam steam://open/servers
+Exec=env MANGOHUD=1 GDK_SCALE=1 STEAM_FORCE_DESKTOPUI_SCALING=1.25 /usr/games/steam steam://open/servers
 
 [Desktop Action Screenshots]
 Name=Screenshots
@@ -186,7 +186,7 @@ Name[th]=ภาพหน้าจอ
 Name[tr]=Ekran Görüntüleri
 Name[uk]=Скріншоти
 Name[vi]=Ảnh chụp
-Exec=env MANGOHUD=1 GDK_SCALE=1 STEAM_FORCE_DESKTOPUI_SCALING=1.5 /usr/games/steam steam://open/screenshots
+Exec=env MANGOHUD=1 GDK_SCALE=1 STEAM_FORCE_DESKTOPUI_SCALING=1.25 /usr/games/steam steam://open/screenshots
 
 [Desktop Action News]
 Name=News
@@ -216,7 +216,7 @@ Name[th]=ข่าวสาร
 Name[tr]=Haberler
 Name[uk]=Новини
 Name[vi]=Tin tức
-Exec=env MANGOHUD=1 GDK_SCALE=1 STEAM_FORCE_DESKTOPUI_SCALING=1.5 /usr/games/steam steam://open/news
+Exec=env MANGOHUD=1 GDK_SCALE=1 STEAM_FORCE_DESKTOPUI_SCALING=1.25 /usr/games/steam steam://open/news
 
 [Desktop Action Settings]
 Name=Settings
@@ -246,11 +246,11 @@ Name[th]=การตั้งค่า
 Name[tr]=Ayarlar
 Name[uk]=Налаштування
 Name[vi]=Thiết lập
-Exec=env MANGOHUD=1 GDK_SCALE=1 STEAM_FORCE_DESKTOPUI_SCALING=1.5 /usr/games/steam steam://open/settings
+Exec=env MANGOHUD=1 GDK_SCALE=1 STEAM_FORCE_DESKTOPUI_SCALING=1.25 /usr/games/steam steam://open/settings
 
 [Desktop Action BigPicture]
 Name=Big Picture
-Exec=env MANGOHUD=1 GDK_SCALE=1 STEAM_FORCE_DESKTOPUI_SCALING=1.5 /usr/games/steam steam://open/bigpicture
+Exec=env MANGOHUD=1 GDK_SCALE=1 STEAM_FORCE_DESKTOPUI_SCALING=1.25 /usr/games/steam steam://open/bigpicture
 
 [Desktop Action Friends]
 Name=Friends
@@ -280,4 +280,4 @@ Name[th]=เพื่อน
 Name[tr]=Arkadaşlar
 Name[uk]=Друзі
 Name[vi]=Bạn bè
-Exec=env MANGOHUD=1 GDK_SCALE=1 STEAM_FORCE_DESKTOPUI_SCALING=1.5 /usr/games/steam steam://open/friends
+Exec=env MANGOHUD=1 GDK_SCALE=1 STEAM_FORCE_DESKTOPUI_SCALING=1.25 /usr/games/steam steam://open/friends
