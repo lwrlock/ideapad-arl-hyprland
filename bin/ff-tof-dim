@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Hyprland ToF-only OLED dim/wake watcher (dims after 8s absent, restores on present)
+set -u
+
+STATE_FILE="/run/ff-power-manager/presence.state"
+DIM_BIN="/home/furkan/.local/bin/ff-oled-dim"
+ABSENT_SECS=0
+DIMMED=0
+
+while true; do
+    st="$(cat "$STATE_FILE" 2>/dev/null || echo "present")"
+    if [ "$st" = "absent" ]; then
+        ABSENT_SECS=$((ABSENT_SECS + 1))
+        if [ "$ABSENT_SECS" -ge 8 ] && [ "$DIMMED" -eq 0 ]; then
+            "$DIM_BIN" dim >/dev/null 2>&1 || true
+            DIMMED=1
+        fi
+    else
+        ABSENT_SECS=0
+        if [ "$DIMMED" -eq 1 ] || [ -f /tmp/ff-saved-brightness ]; then
+            "$DIM_BIN" restore >/dev/null 2>&1 || true
+            DIMMED=0
+        fi
+    fi
+    sleep 1
+done
