@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Hyprland ToF-only OLED dim/wake watcher (dims after 8s absent, restores on present)
+# Hyprland ToF-only OLED dim + DPMS off/on watcher (turns screen completely off after 8s absent, wakes on present)
 set -u
 
 STATE_FILE="/run/ff-power-manager/presence.state"
@@ -7,17 +7,25 @@ DIM_BIN="/home/furkan/.local/bin/ff-oled-dim"
 ABSENT_SECS=0
 DIMMED=0
 
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+if [ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
+    HYPRLAND_INSTANCE_SIGNATURE="$(ls -t "$XDG_RUNTIME_DIR/hypr" 2>/dev/null | head -n1 || true)"
+    export HYPRLAND_INSTANCE_SIGNATURE
+fi
+
 while true; do
     st="$(cat "$STATE_FILE" 2>/dev/null || echo "present")"
     if [ "$st" = "absent" ]; then
         ABSENT_SECS=$((ABSENT_SECS + 1))
         if [ "$ABSENT_SECS" -ge 8 ] && [ "$DIMMED" -eq 0 ]; then
             "$DIM_BIN" dim >/dev/null 2>&1 || true
+            hyprctl dispatch dpms off >/dev/null 2>&1 || true
             DIMMED=1
         fi
     else
         ABSENT_SECS=0
         if [ "$DIMMED" -eq 1 ] || [ -f /tmp/ff-saved-brightness ]; then
+            hyprctl dispatch dpms on >/dev/null 2>&1 || true
             "$DIM_BIN" restore >/dev/null 2>&1 || true
             DIMMED=0
         fi
