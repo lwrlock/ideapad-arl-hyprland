@@ -1,21 +1,23 @@
 #!/usr/bin/env bash
-# Shift shared RAPL budget from hot CPU boost (4.8GHz) to Intel Arc iGPU during games
-# Cuts package temp by ~12-18C and keeps fans quiet while boosting sustained iGPU clocks.
+# Cool-Silent Gaming Profile: 26W PL1 / 32W PL2 + 3.4 GHz CPU cap -> leaves ~18W+ for Arc iGPU
 set -euo pipefail
 RAPL="/sys/class/powercap/intel-rapl/intel-rapl:0"
 MODE="${1:-on}"
 
 if [ "$MODE" = "on" ]; then
-    [ -w "$RAPL/constraint_0_power_limit_uw" ] && echo 36000000 > "$RAPL/constraint_0_power_limit_uw" 2>/dev/null || true
-    [ -w "$RAPL/constraint_1_power_limit_uw" ] && echo 44000000 > "$RAPL/constraint_1_power_limit_uw" 2>/dev/null || true
+    [ -w "$RAPL/constraint_0_power_limit_uw" ] && echo 26000000 > "$RAPL/constraint_0_power_limit_uw" 2>/dev/null || true
+    [ -w "$RAPL/constraint_1_power_limit_uw" ] && echo 32000000 > "$RAPL/constraint_1_power_limit_uw" 2>/dev/null || true
     [ -w /sys/devices/system/cpu/intel_pstate/hwp_dynamic_boost ] && echo 0 > /sys/devices/system/cpu/intel_pstate/hwp_dynamic_boost 2>/dev/null || true
     for epp in /sys/devices/system/cpu/cpufreq/policy*/energy_performance_preference; do
         [ -w "$epp" ] && echo balance_power > "$epp" 2>/dev/null || true
     done
     for f in /sys/devices/system/cpu/cpu[0-9]*/cpufreq/scaling_max_freq; do
-        lim=3800000; hw=$(cat "${f%scaling_max_freq}cpuinfo_max_freq" 2>/dev/null || echo "$lim")
+        lim=3400000; hw=$(cat "${f%scaling_max_freq}cpuinfo_max_freq" 2>/dev/null || echo "$lim")
         [ "$hw" -lt "$lim" ] && lim=$hw
         echo "$lim" > "$f" 2>/dev/null || true
+    done
+    for gm in /sys/class/drm/card0/device/tile0/gt*/freq0/min_freq; do
+        [ -w "$gm" ] && echo 800 > "$gm" 2>/dev/null || true
     done
 else
     /usr/local/bin/ideapad-rapl-limits.sh >/dev/null 2>&1 || true
