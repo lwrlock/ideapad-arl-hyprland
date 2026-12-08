@@ -57,14 +57,14 @@ else
             EPP="balance_performance"
             ;;
         performance)
-            PL1=42000000
-            PL2=56000000
+            PL1=34000000
+            PL2=42000000
             XE_PROFILE="base"
             EPP="balance_performance"
             ;;
         *)
-            PL1=38000000
-            PL2=52000000
+            PL1=30000000
+            PL2=38000000
             XE_PROFILE="base"
             EPP="balance_performance"
             ;;
@@ -191,7 +191,7 @@ if [ "$IS_ON_BATTERY" -eq 1 ]; then
 else
     # AC Sweet-Spot: 4.8 GHz P-core cap avoids noisy 5.4 GHz voltage/heat spikes; E-cores full 4.5 GHz
     for f in /sys/devices/system/cpu/cpu[0-9]*/cpufreq/scaling_max_freq; do
-        lim=4800000; hw=$(cat "${f%scaling_max_freq}cpuinfo_max_freq" 2>/dev/null || echo "$lim")
+        lim=4300000; hw=$(cat "${f%scaling_max_freq}cpuinfo_max_freq" 2>/dev/null || echo "$lim")
         [ "$hw" -lt "$lim" ] && lim=$hw
         echo "$lim" > "$f" 2>/dev/null || true
     done

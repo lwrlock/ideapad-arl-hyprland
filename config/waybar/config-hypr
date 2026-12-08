@@ -67,7 +67,7 @@
     "custom/sys": {
         "exec": "/home/furkan/.local/bin/ff-bar-sys",
         "return-type": "json",
-        "interval": 15,
+        "interval": 5,
         "on-click": "/home/furkan/.local/bin/ff-panel &"
     },
     "pulseaudio": {
