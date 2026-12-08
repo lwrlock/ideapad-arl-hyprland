@@ -1,0 +1,5 @@
+#!/bin/sh
+if [ "$1" = "post" ]; then
+    /bin/systemctl restart --no-block ff-power-apply.service ideapad-rapl-limits.service
+fi
+exit 0
