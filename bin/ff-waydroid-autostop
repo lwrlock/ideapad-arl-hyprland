@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Auto-stop Waydroid session 60s after all Waydroid windows are closed (saves ~1.5-2GB RAM)
+set -u
+
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+if [ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
+    HYPRLAND_INSTANCE_SIGNATURE="$(ls -t "$XDG_RUNTIME_DIR/hypr" 2>/dev/null | head -n1 || true)"
+    export HYPRLAND_INSTANCE_SIGNATURE
+fi
+
+IDLE_TICKS=0
+while true; do
+    sleep 30
+    if waydroid status 2>/dev/null | grep -q "Session:.*RUNNING"; then
+        if hyprctl clients -j 2>/dev/null | grep -qi '"class":.*"waydroid'; then
+            IDLE_TICKS=0
+        else
+            IDLE_TICKS=$((IDLE_TICKS + 1))
+            if [ "$IDLE_TICKS" -ge 2 ]; then
+                waydroid session stop >/dev/null 2>&1 || true
+                IDLE_TICKS=0
+            fi
+        fi
+    else
+        IDLE_TICKS=0
+    fi
+done

@@ -203,3 +203,5 @@ for xf in /sys/class/drm/card0/device/tile0/gt*/freq0/max_freq; do
         [ "$IS_ON_BATTERY" -eq 1 ] && echo 1600 > "$xf" 2>/dev/null || echo 2350 > "$xf" 2>/dev/null || true
     fi
 done
+
+[ -w /sys/bus/pci/devices/0000:00:02.0/d3cold_allowed ] && echo 0 > /sys/bus/pci/devices/0000:00:02.0/d3cold_allowed 2>/dev/null || true
