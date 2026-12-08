@@ -12,10 +12,10 @@ done
 
 if [ "$ON_AC" -eq 1 ]; then
     export DXVK_FRAME_RATE="${DXVK_FRAME_RATE:-120}"
-    export MANGOHUD_CONFIG="${MANGOHUD_CONFIG:-fps_limit=120}"
+    export MANGOHUD_CONFIG="${MANGOHUD_CONFIG:-read_cfg,fps_limit=120}"
 else
     export DXVK_FRAME_RATE="${DXVK_FRAME_RATE:-60}"
-    export MANGOHUD_CONFIG="${MANGOHUD_CONFIG:-fps_limit=60}"
+    export MANGOHUD_CONFIG="${MANGOHUD_CONFIG:-read_cfg,fps_limit=60}"
 fi
 
 export MESA_SHADER_CACHE_MAX_SIZE="${MESA_SHADER_CACHE_MAX_SIZE:-12G}"
