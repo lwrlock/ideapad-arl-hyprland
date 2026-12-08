@@ -23,3 +23,5 @@ text-clear-color=7dd3fc
 text-ver-color=34d399
 text-wrong-color=fb7185
 font=Ubuntu
+indicator-idle-visible
+indicator-caps-lock

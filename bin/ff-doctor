@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Single-command system health, power, kernel, network, and service diagnostic
+set -u
+
+echo "=== KERNEL & BOOT ==="
+echo "Kernel: $(uname -r) | Binder: $(grep -q binder /proc/filesystems && echo OK || echo NO)"
+systemd-analyze | head -n 2
+
+echo "=== POWER & THERMALS ==="
+ON_AC=0
+for f in /sys/class/power_supply/AC*/online /sys/class/power_supply/ucsi-source-psy-*/online; do
+    [ -r "$f" ] && [ "$(cat "$f" 2>/dev/null)" = "1" ] && ON_AC=1
+done
+PWR_UW=$(cat /sys/class/power_supply/BAT1/power_now 2>/dev/null || echo 0)
+CAP=$(cat /sys/class/power_supply/BAT1/capacity 2>/dev/null || echo "?")
+TEMP_MC=$(cat /sys/class/hwmon/hwmon5/temp1_input 2>/dev/null || echo 0)
+echo "Kaynak: $([ $ON_AC -eq 1 ] && echo AC || echo PIL) | Pil: %$CAP ($(awk "BEGIN{printf \"%.2fW\", $PWR_UW/1000000}")) | CPU Pkg: $(awk "BEGIN{printf \"%.1fC\", $TEMP_MC/1000}")"
+echo "Profile: $(cat /sys/firmware/acpi/platform_profile 2>/dev/null) | EPP: $(cat /sys/devices/system/cpu/cpufreq/policy0/energy_performance_preference 2>/dev/null) | MaxFreq: $(cat /sys/devices/system/cpu/cpufreq/policy0/scaling_max_freq 2>/dev/null)"
+echo "RAPL PL1/PL2: $(awk '{printf "%.0fW", $1/1000000}' /sys/class/powercap/intel-rapl:0/constraint_0_power_limit_uw) / $(awk '{printf "%.0fW", $1/1000000}' /sys/class/powercap/intel-rapl:0/constraint_1_power_limit_uw) | ToF: $(cat /run/ff-power-manager/presence.state 2>/dev/null || echo N/A)"
+
+echo "=== MEMORY & STORAGE ==="
+free -h | awk 'NR==2{printf "RAM: %s / %s\n", $3, $2} NR==3{printf "ZRAM/Swap: %s / %s\n", $3, $2}'
+echo "swappiness: $(sysctl -n vm.swappiness) | Disk (/): $(df -h / | awk 'NR==2{print $3 "/" $2 " (" $5 ")"}')"
+
+echo "=== SERVICES & NETWORK ==="
+for s in earlyoom nftables systemd-resolved ff-presence-sensor ollama usbguard; do
+    printf "  %-20s %s\n" "$s:" "$(systemctl is-active "$s" 2>/dev/null || echo inactive)"
+done
+echo "Failed units: $(systemctl --failed --no-legend | wc -l) system, $(systemctl --user --failed --no-legend 2>/dev/null | wc -l) user"
+echo "DNS DoT: $(resolvectl status | grep -m1 'DNS Servers' | xargs)"
