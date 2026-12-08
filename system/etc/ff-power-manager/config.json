@@ -1,6 +1,6 @@
 {
   "battery": {
-    "gnome_profile": "balanced",
+    "gnome_profile": "power-saver",
     "epp": "balance_power",
     "turbo": true,
     "wifi_power_save": true,
