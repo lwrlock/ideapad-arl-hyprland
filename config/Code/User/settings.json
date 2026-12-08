@@ -1,0 +1,34 @@
+{
+    "window.titleBarStyle": "native",
+    "editor.fontSize": 14,
+    "editor.fontFamily": "'JetBrainsMono Nerd Font', 'Ubuntu Mono', monospace",
+    "editor.fontLigatures": true,
+    "editor.cursorBlinking": "phase",
+    "editor.cursorSmoothCaretAnimation": "on",
+    "editor.lineHeight": 1.6,
+    "editor.minimap.enabled": false,
+    "editor.smoothScrolling": true,
+    "workbench.list.smoothScrolling": true,
+    "editor.formatOnSave": true,
+    "files.autoSave": "afterDelay",
+    "python.defaultInterpreterPath": "/home/furkan/.ardupilot-venv/bin/python",
+    "python.terminal.activateEnvironment": false,
+    "python.terminal.activateEnvInCurrentTerminal": false,
+    "terminal.integrated.env.linux": {
+        "VIRTUAL_ENV": "/home/furkan/.ardupilot-venv"
+    },
+    "C_Cpp.intelliSenseEngine": "disabled",
+    "clangd.arguments": [
+        "--background-index",
+        "--clang-tidy",
+        "--header-insertion=iwyu"
+    ],
+    "telemetry.telemetryLevel": "off",
+    "security.workspace.trust.untrustedFiles": "open",
+    "code-runner.runInTerminal": true,
+    "code-runner.saveFileBeforeRun": true,
+    "code-runner.clearPreviousOutput": true,
+    "code-runner.executorMap": {
+        "c": "cd $dir && gcc -Wall -Wextra -g \"$fileName\" -o \"$fileNameWithoutExt\" -lm && ./\"$fileNameWithoutExt\""
+    }
+}
