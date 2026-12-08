@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Battery-aware wrapper for Steam/Proton/Native games (60 FPS on battery, 120 FPS on AC)
+# Cool-Silent + High-FPS wrapper for Steam/Proton/Native games
 set -euo pipefail
 
 ON_AC=0
-for f in /sys/class/power_supply/AC*/online; do
+for f in /sys/class/power_supply/AC*/online /sys/class/power_supply/ucsi-source-psy-*/online; do
     if [ -r "$f" ] && [ "$(cat "$f" 2>/dev/null)" = "1" ]; then
         ON_AC=1
         break
@@ -18,7 +18,14 @@ else
     export MANGOHUD_CONFIG="${MANGOHUD_CONFIG:-fps_limit=60}"
 fi
 
+export MESA_SHADER_CACHE_MAX_SIZE="${MESA_SHADER_CACHE_MAX_SIZE:-12G}"
+export MESA_GLTHREAD="${MESA_GLTHREAD:-true}"
+
+trap 'sudo -n /usr/local/bin/ff-gaming-power off >/dev/null 2>&1 || true' EXIT INT TERM
+sudo -n /usr/local/bin/ff-gaming-power on >/dev/null 2>&1 || true
+
 if command -v gamemoderun >/dev/null 2>&1; then
-    exec gamemoderun "$@"
+    gamemoderun "$@"
+else
+    "$@"
 fi
-exec "$@"

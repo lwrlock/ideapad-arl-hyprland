@@ -6,9 +6,11 @@ if [ "$dnd_active" -eq 0 ]; then
     makoctl mode -a dnd 2>/dev/null || true
     /home/furkan/.local/bin/ff-mc-tune auto >/dev/null 2>&1 || true
     powerprofilesctl set balanced 2>/dev/null || true
+    sudo -n /usr/local/bin/ff-gaming-power on >/dev/null 2>&1 || true
     systemctl --user start gamemoded 2>/dev/null || true
-    notify-send -u low "Oyun / Odak Modu" "Sessiz Dengeli (32W/48W) + DND + GameMode aktif"
+    notify-send -u low "Oyun / Odak Modu" "Sessiz-Serin Oyun (3.8GHz CPU -> Arc iGPU, 36W/44W) + DND aktif"
 else
     makoctl mode -r dnd 2>/dev/null || true
-    notify-send -u low "Oyun / Odak Modu" "DND kapatıldı, bildirimler aktif"
+    sudo -n /usr/local/bin/ff-gaming-power off >/dev/null 2>&1 || true
+    notify-send -u low "Oyun / Odak Modu" "DND ve Oyun Güç Modu kapatıldı"
 fi
