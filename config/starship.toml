@@ -4,7 +4,7 @@ add_newline = false
 command_timeout = 800
 
 format = """
-[╭─](bold #a78bfa)$os$directory$git_branch$git_status$c$python$nodejs$rust$docker_context$cmd_duration
+[╭─](bold #a78bfa)$os$directory$git_branch$git_status$python$nodejs$rust$docker_context$cmd_duration
 [╰─](bold #a78bfa)$character"""
 
 right_format = """$time"""
