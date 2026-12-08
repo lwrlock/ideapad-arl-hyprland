@@ -22,3 +22,6 @@ alias doctor='ff-doctor'
 
 command -v zoxide >/dev/null && eval "$(zoxide init zsh)"
 command -v starship >/dev/null && eval "$(starship init zsh)"
+
+[ -f ~/.ardupilot-venv/bin/activate ] && alias ardupilot-env='source ~/.ardupilot-venv/bin/activate'
+alias cls='clear'
