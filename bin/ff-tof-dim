@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Hyprland ToF-only OLED dim + DPMS off/on watcher (turns screen completely off after 8s absent, wakes on present)
+# Hyprland ToF-only OLED dim + DPMS off/on watcher
+# Pauses automatically when video/audio is playing or a fullscreen window is active.
 set -u
 
 STATE_FILE="/run/ff-power-manager/presence.state"
@@ -13,7 +14,31 @@ if [ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
     export HYPRLAND_INSTANCE_SIGNATURE
 fi
 
+is_media_or_fullscreen() {
+    if pactl list sink-inputs 2>/dev/null | grep -q "State: RUNNING"; then
+        return 0
+    fi
+    if command -v playerctl >/dev/null 2>&1 && playerctl status 2>/dev/null | grep -q "Playing"; then
+        return 0
+    fi
+    if hyprctl activewindow -j 2>/dev/null | grep -qE '"fullscreen":\s*(1|2|true)'; then
+        return 0
+    fi
+    return 1
+}
+
 while true; do
+    if is_media_or_fullscreen; then
+        ABSENT_SECS=0
+        if [ "$DIMMED" -eq 1 ] || [ -f /tmp/ff-saved-brightness ]; then
+            hyprctl dispatch dpms on >/dev/null 2>&1 || true
+            "$DIM_BIN" restore >/dev/null 2>&1 || true
+            DIMMED=0
+        fi
+        sleep 2
+        continue
+    fi
+
     st="$(cat "$STATE_FILE" 2>/dev/null || echo "present")"
     if [ "$st" = "absent" ]; then
         ABSENT_SECS=$((ABSENT_SECS + 1))
