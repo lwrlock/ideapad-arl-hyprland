@@ -1,17 +1,52 @@
 #!/usr/bin/env bash
-# Play local video or URL (from arg or Wayland clipboard) in 120Hz interpolated mpv
+# Play local video, direct URL, or Firefox "Copy as cURL" (.m3u8 + Referer) in 120Hz mpv
 set -euo pipefail
 
-TARGET="${1:-}"
-if [ -z "$TARGET" ]; then
-    TARGET="$(wl-paste -n 2>/dev/null || true)"
+RAW="${1:-}"
+if [ -z "$RAW" ]; then
+    RAW="$(wl-paste -n 2>/dev/null || true)"
 fi
 
-if [ -z "$TARGET" ]; then
-    notify-send -a "FF Play" "Oynatılacak link/dosya yok" "Kopyala veya 'ff-play <url/dosya>' yaz" 2>/dev/null || true
+if [ -z "$RAW" ]; then
+    notify-send -a "FF Play" "Oynatılacak link/dosya yok" "Linki veya F12 -> m3u8 URL'sini kopyalayıp 'play' yaz" 2>/dev/null || true
     exit 1
 fi
 
 export LIBVA_DRIVER_NAME=iHD
 export LIBVA_DRIVERS_PATH=/usr/lib/x86_64-linux-gnu/dri
-exec mpv "$TARGET"
+
+if printf "%s" "$RAW" | grep -qE '^curl[[:space:]]'; then
+    mapfile -t PARSED < <(python3 -c '
+import re, shlex, sys
+s = sys.stdin.read()
+toks = shlex.split(s)
+url = ""
+ref = ""
+ua = ""
+i = 0
+while i < len(toks):
+    t = toks[i]
+    if t.startswith(("http://", "https://")) and not url:
+        url = t
+    elif t in ("-H", "--header") and i + 1 < len(toks):
+        h = toks[i + 1]
+        if h.lower().startswith("referer:"):
+            ref = h.split(":", 1)[1].strip()
+        elif h.lower().startswith("user-agent:"):
+            ua = h.split(":", 1)[1].strip()
+        i += 1
+    i += 1
+print(url)
+print(ref)
+print(ua)
+' <<< "$RAW")
+    URL="${PARSED[0]:-}"
+    REF="${PARSED[1]:-}"
+    UA="${PARSED[2]:-}"
+    ARGS=()
+    [ -n "$REF" ] && ARGS+=(--referrer="$REF")
+    [ -n "$UA" ] && ARGS+=(--user-agent="$UA")
+    exec mpv "${ARGS[@]}" "$URL"
+fi
+
+exec mpv "$RAW"
