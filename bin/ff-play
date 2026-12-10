@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Play local video or URL (from arg or Wayland clipboard) in 120Hz interpolated mpv
+set -euo pipefail
+
+TARGET="${1:-}"
+if [ -z "$TARGET" ]; then
+    TARGET="$(wl-paste -n 2>/dev/null || true)"
+fi
+
+if [ -z "$TARGET" ]; then
+    notify-send -a "FF Play" "Oynatılacak link/dosya yok" "Kopyala veya 'ff-play <url/dosya>' yaz" 2>/dev/null || true
+    exit 1
+fi
+
+export LIBVA_DRIVER_NAME=iHD
+export LIBVA_DRIVERS_PATH=/usr/lib/x86_64-linux-gnu/dri
+exec mpv --ytdl-raw-options="paths=$HOME/.local/bin" "$TARGET"

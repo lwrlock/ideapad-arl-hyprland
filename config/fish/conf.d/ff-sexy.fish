@@ -5,6 +5,7 @@ if status is-interactive
     abbr -a gc 'git commit -m'
     abbr -a gp 'git push'
     abbr -a doc 'ff-doctor'
+    abbr -a play 'ff-play'
     abbr -a fd 'fdfind'
     abbr -a .. 'cd ..'
     abbr -a ... 'cd ../..'
