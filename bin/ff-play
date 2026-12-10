@@ -14,4 +14,4 @@ fi
 
 export LIBVA_DRIVER_NAME=iHD
 export LIBVA_DRIVERS_PATH=/usr/lib/x86_64-linux-gnu/dri
-exec mpv --ytdl-raw-options="paths=$HOME/.local/bin" "$TARGET"
+exec mpv "$TARGET"
