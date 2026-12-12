@@ -42,8 +42,9 @@ def main():
     if mode == "dim":
         if cur <= dim_target + 4:
             return
-        with open(SAVE_FILE, "w") as f:
-            f.write(str(cur))
+        if not os.path.exists(SAVE_FILE):
+            with open(SAVE_FILE, "w") as f:
+                f.write(str(cur))
         smooth_fade(cur, dim_target, steps=20, delay=0.022)
     elif mode == "restore":
         if not os.path.exists(SAVE_FILE):
@@ -55,6 +56,9 @@ def main():
             pass
         if saved > cur:
             smooth_fade(cur, saved, steps=12, delay=0.018)
+        if read_int(BRIGHT_PATH, saved) < saved:
+            time.sleep(0.1)
+            write_bright(saved)
 
 
 if __name__ == "__main__":

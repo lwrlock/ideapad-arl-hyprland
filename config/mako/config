@@ -1,7 +1,7 @@
 font=Ubuntu 10
-background-color=#0a0c14cc
-text-color=#f1f5f9
-border-color=#a78bfa66
+background-color=#000000ec
+text-color=#cbd5e1
+border-color=#ffffff24
 border-size=1
 border-radius=12
 padding=12,16

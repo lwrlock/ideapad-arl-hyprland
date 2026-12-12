@@ -93,7 +93,9 @@ class DroneMenu(Gtk.Window):
         box.pack_start(hdr, False, False, 0)
 
         items = [
-            ("🛰  QGroundControl (Yer Kontrol)", "QT_QPA_PLATFORM=xcb QT_SCALE_FACTOR=1.15 /home/furkan/Applications/QGroundControl.AppImage"),
+            ("🚀  OAT Ortamı (WS2: Uçuş | WS3: QGC | WS4: VS Code+AGY)", "/home/furkan/Documents/antigravity/splendid-pythagoras/oat-drone/ortam_baslat.sh"),
+            ("🎮  Gazebo 3B + QGC (Xbox Uçuş Modu)", "/home/furkan/Documents/antigravity/splendid-pythagoras/oat-drone/gazebo_xbox_baslat.sh"),
+            ("🛰  QGroundControl (Yer Kontrol)", "QT_QPA_PLATFORM=xcb QT_SCALE_FACTOR=1.15 /home/furkan/.local/bin/qgroundcontrol"),
             ("🚁  ArduPilot 3B Simülatör (Gazebo + SITL)", "QT_QPA_PLATFORM=xcb /home/furkan/.local/bin/kitty -e /usr/local/bin/sitl-3d"),
             ("⚡  Tam Paket (Gazebo SITL + QGroundControl)", "QT_QPA_PLATFORM=xcb /home/furkan/.local/bin/kitty -e /usr/local/bin/sitl-3d & sleep 2 && QT_QPA_PLATFORM=xcb QT_SCALE_FACTOR=1.15 /home/furkan/Applications/QGroundControl.AppImage"),
             ("🌍  Sadece Gazebo 3D", "QT_QPA_PLATFORM=xcb gazebo"),

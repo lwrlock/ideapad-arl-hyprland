@@ -2,43 +2,81 @@
 # Play local video, direct URL, or Firefox "Copy as cURL" (.m3u8 + Referer) in 120Hz mpv
 set -euo pipefail
 
+WS2=0
+if [ "${1:-}" = "--ws2" ]; then
+    WS2=1
+    shift
+fi
+
 RAW="${1:-}"
 if [ -z "$RAW" ]; then
     RAW="$(wl-paste -n 2>/dev/null || true)"
 fi
 
 if [ -z "$RAW" ]; then
-    notify-send -a "FF Play" "Oynatılacak link/dosya yok" "Linki veya F12 -> m3u8 URL'sini kopyalayıp 'play' yaz" 2>/dev/null || true
+    notify-send -a "FF Play" "Oynatılacak link yok" "Stream Detector'dan kopyalayıp Super+W bas" 2>/dev/null || true
     exit 1
+fi
+
+EXTRA_MPV=()
+if [ "$WS2" = "1" ]; then
+    command -v playerctl >/dev/null 2>&1 && playerctl -p firefox pause >/dev/null 2>&1 || true
+    hyprctl dispatch workspace 2 >/dev/null 2>&1 || true
+    EXTRA_MPV+=(--fs)
+fi
+
+ON_AC=0
+for ac in /sys/class/power_supply/AC*/online /sys/class/power_supply/ucsi-source-psy-*/online; do
+    if [ -r "$ac" ] && [ "$(cat "$ac" 2>/dev/null)" = "1" ]; then
+        ON_AC=1
+        break
+    fi
+done
+if [ "$ON_AC" -eq 0 ]; then
+    EXTRA_MPV+=(--gpu-dumb-mode=yes --scale=bilinear --cscale=bilinear --dscale=bilinear --sharpen=0 --fbo-format=rgba8)
+fi
+
+OLD_VFR="$(hyprctl getoption misc:vfr -j 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin).get("int",1))' 2>/dev/null || echo 1)"
+restore_vfr() {
+    [ "$OLD_VFR" = "1" ] && hyprctl keyword misc:vfr 1 >/dev/null 2>&1 || true
+}
+if [ "$OLD_VFR" = "1" ]; then
+    trap restore_vfr EXIT INT TERM
+    hyprctl keyword misc:vfr 0 >/dev/null 2>&1 || true
 fi
 
 export LIBVA_DRIVER_NAME=iHD
 export LIBVA_DRIVERS_PATH=/usr/lib/x86_64-linux-gnu/dri
 
-if printf "%s" "$RAW" | grep -qE '^curl[[:space:]]'; then
+if printf "%s" "$RAW" | grep -qE '^(curl|N_m3u8DL-RE)[[:space:]]'; then
     mapfile -t PARSED < <(python3 -c '
-import re, shlex, sys
+import shlex, sys
 s = sys.stdin.read()
 toks = shlex.split(s)
-url = ""
-ref = ""
-ua = ""
+urls, subs = [], []
+ref, ua = "", ""
 i = 0
 while i < len(toks):
     t = toks[i]
-    if t.startswith(("http://", "https://")) and not url:
-        url = t
+    if t.startswith(("http://", "https://")):
+        if ".vtt" in t or ".srt" in t:
+            subs.append(t)
+        else:
+            urls.append(t)
     elif t in ("-H", "--header") and i + 1 < len(toks):
         h = toks[i + 1]
-        if h.lower().startswith("referer:"):
+        if h.lower().startswith("referer:") and not ref:
             ref = h.split(":", 1)[1].strip()
-        elif h.lower().startswith("user-agent:"):
+        elif h.lower().startswith("user-agent:") and not ua:
             ua = h.split(":", 1)[1].strip()
         i += 1
     i += 1
-print(url)
+best = next((u for u in urls if "master" in u or ".m3u8" in u), urls[0] if urls else "")
+print(best)
 print(ref)
 print(ua)
+for sub in subs[:3]:
+    print(sub)
 ' <<< "$RAW")
     URL="${PARSED[0]:-}"
     REF="${PARSED[1]:-}"
@@ -46,7 +84,11 @@ print(ua)
     ARGS=()
     [ -n "$REF" ] && ARGS+=(--referrer="$REF")
     [ -n "$UA" ] && ARGS+=(--user-agent="$UA")
-    exec mpv "${ARGS[@]}" "$URL"
+    for ((j=3; j<${#PARSED[@]}; j++)); do
+        [ -n "${PARSED[$j]}" ] && ARGS+=(--sub-file="${PARSED[$j]}")
+    done
+    mpv "${EXTRA_MPV[@]}" "${ARGS[@]}" "$URL"
+    exit $?
 fi
 
-exec mpv "$RAW"
+mpv "${EXTRA_MPV[@]}" "$RAW"

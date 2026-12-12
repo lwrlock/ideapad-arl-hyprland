@@ -37,7 +37,7 @@
         "interval": 15,
         "format": "{:%H:%M}",
         "tooltip-format": "{:%d %B %Y, %A}",
-        "on-click": "/home/furkan/.local/bin/ff-panel &"
+        "on-click": "pkill -USR1 -f '/.local/bin/ff-panel' || /home/furkan/.local/bin/ff-panel &"
     },
     "custom/media": {
         "exec": "/home/furkan/.local/bin/ff-media",
@@ -68,7 +68,7 @@
         "exec": "/home/furkan/.local/bin/ff-bar-sys",
         "return-type": "json",
         "interval": 5,
-        "on-click": "/home/furkan/.local/bin/ff-panel &"
+        "on-click": "pkill -USR1 -f '/.local/bin/ff-panel' || /home/furkan/.local/bin/ff-panel &"
     },
     "pulseaudio": {
         "format": "   {volume}%",
@@ -100,6 +100,6 @@
     "custom/menu": {
         "format": "⚙ Menü",
         "tooltip": false,
-        "on-click": "/home/furkan/.local/bin/ff-panel &"
+        "on-click": "pkill -USR1 -f '/.local/bin/ff-panel' || /home/furkan/.local/bin/ff-panel &"
     }
 }

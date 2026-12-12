@@ -6,6 +6,7 @@ import signal
 import subprocess
 import sys
 import threading
+from concurrent.futures import ThreadPoolExecutor
 import gi
 
 gi.require_version('Gtk', '3.0')
@@ -18,8 +19,8 @@ window, .background {
     background-color: transparent;
 }
 .panel {
-    background-color: rgba(10, 12, 20, 0.84);
-    border: 1px solid rgba(167, 139, 250, 0.36);
+    background-color: rgba(0, 0, 0, 0.93);
+    border: 1px solid rgba(255, 255, 255, 0.14);
     border-radius: 18px;
     padding: 16px 18px;
     color: #f8fafc;
@@ -91,7 +92,24 @@ def run_bg(cmd: str) -> None:
 
 
 def get_wifi_on() -> bool:
+    try:
+        import glob
+        for rf in glob.glob("/sys/class/rfkill/rfkill*"):
+            t_p = f"{rf}/type"
+            s_p = f"{rf}/soft"
+            if os.path.exists(t_p) and open(t_p).read().strip() == "wlan":
+                return open(s_p).read().strip() == "0"
+    except Exception:
+        pass
     return subprocess.run(["nmcli", "radio", "wifi"], capture_output=True, text=True).stdout.strip() == "enabled"
+
+
+def get_power_profile_fast() -> str:
+    try:
+        prof = open("/sys/firmware/acpi/platform_profile").read().strip()
+        return "power-saver" if prof == "low-power" else prof
+    except Exception:
+        return subprocess.run(["powerprofilesctl", "get"], capture_output=True, text=True).stdout.strip()
 
 
 def get_bt_status() -> tuple[bool, str]:
@@ -358,47 +376,68 @@ class QuickPanel(Gtk.Window):
         parent.pack_start(row, False, False, 0)
         return sw
 
+    def _refresh_fast_sys(self):
+        wifi_on = get_wifi_on()
+        br = get_brightness_pct()
+        cur_p = get_power_profile_fast()
+        cons_on = False
+        try:
+            cons_on = open("/sys/bus/platform/drivers/ideapad_acpi/VPC2004:00/conservation_mode").read().strip() == "1"
+        except Exception:
+            pass
+        temps_txt = get_temps_text()
+
+        self._updating_ui = True
+        self.temp_lbl.set_text(temps_txt)
+        self.wifi_btn.set_label(f" Wi-Fi: {'Açık' if wifi_on else 'Kapalı'}")
+        wctx = self.wifi_btn.get_style_context()
+        wctx.add_class("active-pill") if wifi_on else wctx.remove_class("active-pill")
+        self.sc_bright.set_value(br)
+        for p, btn in self.prof_btns.items():
+            ctx = btn.get_style_context()
+            ctx.add_class("active-pill") if p == cur_p else ctx.remove_class("active-pill")
+        self.sw_cons.set_active(cons_on)
+        self._updating_ui = False
+
     def _async_refresh(self):
+        self._refresh_fast_sys()
+
         def work():
-            wifi_on = get_wifi_on()
-            bt_on, bt_lbl = get_bt_status()
-            br = get_brightness_pct()
-            vol = get_volume_pct()
-            cur_p = subprocess.run(["powerprofilesctl", "get"], capture_output=True, text=True).stdout.strip()
-            dock_on = is_proc("^/usr/bin/python3 /home/furkan/.local/bin/ff-dock")
-            arr_on = is_proc("swayidle|ff-hypr-idle")
-            cons_on = False
-            try:
-                cons_on = open("/sys/bus/platform/drivers/ideapad_acpi/VPC2004:00/conservation_mode").read().strip() == "1"
-            except Exception:
-                pass
-            temps_txt = get_temps_text()
+            with ThreadPoolExecutor(max_workers=3) as ex:
+                f_bt = ex.submit(get_bt_status)
+                f_vol = ex.submit(get_volume_pct)
+                f_dock = ex.submit(is_proc, "^/usr/bin/python3 /home/furkan/.local/bin/ff-dock")
+                f_arr = ex.submit(is_proc, "swayidle|ff-hypr-idle")
+                bt_on, bt_lbl = f_bt.result()
+                vol = f_vol.result()
+                dock_on = f_dock.result()
+                arr_on = f_arr.result()
 
             def apply():
                 self._updating_ui = True
-                self.temp_lbl.set_text(temps_txt)
-                self.wifi_btn.set_label(f" Wi-Fi: {'Açık' if wifi_on else 'Kapalı'}")
-                wctx = self.wifi_btn.get_style_context()
-                wctx.add_class("active-pill") if wifi_on else wctx.remove_class("active-pill")
-
                 self.bt_btn.set_label(f" BT: {bt_lbl}")
                 bctx = self.bt_btn.get_style_context()
                 bctx.add_class("active-pill") if bt_on else bctx.remove_class("active-pill")
-
-                self.sc_bright.set_value(br)
                 self.sc_vol.set_value(vol)
-                for p, btn in self.prof_btns.items():
-                    ctx = btn.get_style_context()
-                    ctx.add_class("active-pill") if p == cur_p else ctx.remove_class("active-pill")
                 self.sw_dock.set_active(dock_on)
                 self.sw_arr.set_active(arr_on)
-                self.sw_cons.set_active(cons_on)
                 self._updating_ui = False
                 return False
 
             GLib.idle_add(apply)
 
         threading.Thread(target=work, daemon=True).start()
+
+    def _ensure_live_temps(self):
+        if getattr(self, "_temp_timer", 0):
+            return
+        def _tick():
+            if not self.get_visible() or self.anim_target < 0.5:
+                self._temp_timer = 0
+                return False
+            self.temp_lbl.set_text(get_temps_text())
+            return True
+        self._temp_timer = GLib.timeout_add(1500, _tick)
 
     def show_anim(self):
         self._async_refresh()
@@ -408,6 +447,7 @@ class QuickPanel(Gtk.Window):
         GtkLayerShell.set_margin(self, GtkLayerShell.Edge.TOP, 24)
         self.show_all()
         self._start_anim()
+        self._ensure_live_temps()
 
     def hide_anim(self):
         self.anim_target = 0.0

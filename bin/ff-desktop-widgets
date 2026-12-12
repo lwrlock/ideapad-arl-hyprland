@@ -18,8 +18,8 @@ window, .background {
     background-color: transparent;
 }
 .hero-box {
-    background-color: rgba(0, 0, 0, 0.72);
-    border: 1px solid rgba(56, 189, 248, 0.25);
+    background-color: rgba(0, 0, 0, 0.88);
+    border: 1px solid rgba(255, 255, 255, 0.14);
     border-radius: 18px;
     padding: 16px 22px;
 }
@@ -54,8 +54,8 @@ button.stat-btn:hover {
     color: #ffffff;
 }
 .proc-drawer {
-    background-color: rgba(15, 18, 28, 0.84);
-    border: 1px solid rgba(122, 162, 247, 0.28);
+    background-color: rgba(0, 0, 0, 0.93);
+    border: 1px solid rgba(255, 255, 255, 0.14);
     border-radius: 12px;
     padding: 8px 10px;
     margin-top: 4px;

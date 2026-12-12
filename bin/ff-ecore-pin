@@ -19,7 +19,14 @@ else
     MASK="14-15"
 fi
 
-for proc in waybar mako ff-dock ff-desktop-widgets ff-power-watch ff-jbl-eq-watcher ff-clip-persist ff-hypr-idle; do
+# Always keep interactive UI/bars/panels across all cores (0-15) so menus & sensors stay 0ms snappy
+for ui_proc in waybar mako ff-dock ff-desktop-widgets ff-panel; do
+    for pid in $(pgrep -x "$ui_proc" 2>/dev/null || pgrep -f "/.local/bin/$ui_proc" 2>/dev/null || true); do
+        taskset -pc "0-15" "$pid" >/dev/null 2>&1 || true
+    done
+done
+
+for proc in ff-power-watch ff-jbl-eq-watcher ff-clip-persist ff-hypr-idle; do
     for pid in $(pgrep -x "$proc" 2>/dev/null || pgrep -f "/.local/bin/$proc" 2>/dev/null || true); do
         taskset -pc "$MASK" "$pid" >/dev/null 2>&1 || true
     done

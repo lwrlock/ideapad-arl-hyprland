@@ -13,8 +13,9 @@ for f in /sys/class/power_supply/AC*/online /sys/class/power_supply/ucsi-source-
 done
 
 if [ "$ON_AC" -eq 1 ]; then
-    hyprctl --batch "keyword misc:vfr false ; keyword cursor:min_refresh_rate 120 ; keyword decoration:blur:enabled true" >/dev/null 2>&1 || true
+    hyprctl --batch "keyword misc:vfr false ; keyword cursor:min_refresh_rate 120 ; keyword decoration:blur:enabled true ; keyword decoration:screen_shader /home/furkan/.config/hypr/oled-punch.glsl" >/dev/null 2>&1 || true
+    /home/furkan/.local/bin/ff-ecore-pin ac >/dev/null 2>&1 || true
 else
-    hyprctl --batch "keyword misc:vfr true ; keyword cursor:min_refresh_rate 60 ; keyword decoration:blur:enabled false" >/dev/null 2>&1 || true
+    hyprctl --batch "keyword misc:vfr true ; keyword cursor:min_refresh_rate 120 ; keyword decoration:blur:enabled false ; keyword decoration:screen_shader /home/furkan/.config/hypr/oled-punch.glsl" >/dev/null 2>&1 || true
+    /home/furkan/.local/bin/ff-ecore-pin bat >/dev/null 2>&1 || true
 fi
-/home/furkan/.local/bin/ff-ecore-pin ac >/dev/null 2>&1 || true
