@@ -18,8 +18,8 @@ window, .background {
     background-color: transparent;
 }
 .hero-box {
-    background-color: rgba(0, 0, 0, 0.88);
-    border: 1px solid rgba(255, 255, 255, 0.14);
+    background-color: rgba(4, 6, 12, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.11);
     border-radius: 18px;
     padding: 16px 22px;
 }
@@ -27,13 +27,15 @@ window, .background {
     font-family: "Ubuntu Light", "Ubuntu", sans-serif;
     font-weight: 300;
     font-size: 68px;
-    color: #ffffff;
+    letter-spacing: -1.5px;
+    color: #cfd6e0;
 }
 .clock-date {
     font-family: "Ubuntu", sans-serif;
     font-weight: 500;
-    font-size: 15px;
-    color: #38bdf8;
+    font-size: 14px;
+    letter-spacing: 0.6px;
+    color: #b8b2a6;
     margin-bottom: 10px;
 }
 button.stat-btn {
