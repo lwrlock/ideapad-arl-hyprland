@@ -17,9 +17,9 @@ void main() {
     float satBoost = 1.0 + 0.26 * smoothstep(0.03, 0.16, luma) * (1.0 - smoothstep(0.65, 0.96, luma));
     c = clamp(mix(vec3(luma), c, satBoost), 0.0, 1.0);
 
-    // Anti-glare warm matte roll-off: stops blinding white (#FFFFFF -> ~#C2BDB5)
-    vec3 knee = smoothstep(vec3(0.50), vec3(1.0), c);
-    c = mix(c, c * vec3(0.75, 0.73, 0.70) + vec3(0.012), knee);
+    // Neutral anti-glare roll-off (pure neutral, zero yellow tint)
+    vec3 knee = smoothstep(vec3(0.55), vec3(1.0), c);
+    c = mix(c, c * vec3(0.84, 0.84, 0.84) + vec3(0.01), knee);
 
     gl_FragColor = vec4(clamp(c, 0.0, 1.0), pix.a);
 }
