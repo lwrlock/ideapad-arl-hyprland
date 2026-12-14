@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Streaming Waybar MPRIS media pill with subtle, fixed-width Braille OLED equalizer."""
 import array
+import ctypes
 import html
 import json
 import math
@@ -8,6 +9,13 @@ import signal
 import subprocess
 import sys
 import time
+
+
+def _die_with_parent() -> None:
+    try:
+        ctypes.CDLL("libc.so.6").prctl(1, signal.SIGTERM)
+    except Exception:
+        pass
 
 # Fixed-width, bottom-aligned Braille dot levels (no glyph jitter or chunky blocks)
 LEVELS = ["⣀", "⣠", "⣤", "⣴", "⣶", "⣷", "⣿"]
@@ -122,6 +130,7 @@ def emit(obj: dict) -> None:
 
 
 def main() -> None:
+    _die_with_parent()
     parec_proc = None
     running = True
 
