@@ -52,9 +52,9 @@ def run(cmd: list[str]) -> str:
 
 def friendly_sink_name(name: str, desc: str) -> str | None:
     if name == "jbl_hifi_sink":
-        return "  JBL Tune 730BT (Pure Bass)"
+        return "  JBL Tune 730BT (Studio Hi-Fi)"
     if "bluez_output" in name:
-        return f"  {desc or 'Bluetooth Kulaklık'}"
+        return f"  {desc or 'Bluetooth Kulaklık'} (Direkt)"
     if "sofhdadsp__sink" in name:
         return "  Hoparlör (Dahili)"
     if "sofhdadsp_" in name:
@@ -222,12 +222,28 @@ class AudioPopup(Gtk.Window):
         self.mic_btn.set_label(" Mic Kapalı" if get_mic_muted() else " Mic")
 
     def _select_sink(self, _b, target_sink: str):
+        direct_flag = "/tmp/ff-jbl-direct"
+        if target_sink == "jbl_hifi_sink":
+            try:
+                os.remove(direct_flag)
+            except FileNotFoundError:
+                pass
+        elif target_sink.startswith("bluez_output."):
+            with open(direct_flag, "w") as f:
+                f.write("1")
         subprocess.run(["pactl", "set-default-sink", target_sink], check=False)
         subprocess.run(["pactl", "set-sink-mute", target_sink, "0"], check=False)
-        for line in run(["pactl", "list", "sink-inputs", "short"]).splitlines():
-            parts = line.split()
-            if parts:
-                subprocess.run(["pactl", "move-sink-input", parts[0], target_sink], check=False)
+        try:
+            inputs = json.loads(run(["pactl", "-f", "json", "list", "sink-inputs"]) or "[]")
+        except Exception:
+            inputs = []
+        for inp in inputs:
+            props = inp.get("properties") or {}
+            nname = (props.get("node.name") or "").lower()
+            aname = (props.get("application.name") or "").lower()
+            if nname == "jbl_hifi_out" or "filter-chain" in nname or "filter-chain" in aname:
+                continue
+            subprocess.run(["pactl", "move-sink-input", str(inp.get("index")), target_sink], check=False)
         for sn, btn in self.sink_btns.items():
             ctx = btn.get_style_context()
             ctx.add_class("active-pill") if sn == target_sink else ctx.remove_class("active-pill")
