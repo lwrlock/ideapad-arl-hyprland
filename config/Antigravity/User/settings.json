@@ -1,5 +1,6 @@
 {
     "window.titleBarStyle": "custom",
+    "window.zoomLevel": 0.45,
     "editor.fontSize": 14,
     "editor.fontFamily": "'JetBrainsMono Nerd Font', 'Ubuntu Mono', monospace",
     "editor.fontLigatures": true,

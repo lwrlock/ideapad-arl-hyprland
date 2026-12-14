@@ -26,14 +26,14 @@ window, .background {
 .clock-time {
     font-family: "Ubuntu Light", "Ubuntu", sans-serif;
     font-weight: 300;
-    font-size: 68px;
+    font-size: 74px;
     letter-spacing: -1.5px;
     color: #cfd6e0;
 }
 .clock-date {
     font-family: "Ubuntu", sans-serif;
     font-weight: 500;
-    font-size: 14px;
+    font-size: 16px;
     letter-spacing: 0.6px;
     color: #b8b2a6;
     margin-bottom: 10px;
@@ -47,7 +47,7 @@ button.stat-btn {
     padding: 4px 8px;
     color: rgba(241, 245, 249, 0.92);
     font-family: "Ubuntu", "Noto Sans", sans-serif;
-    font-size: 12px;
+    font-size: 13px;
     transition: all 140ms ease-out;
 }
 button.stat-btn:hover {
@@ -65,13 +65,13 @@ button.stat-btn:hover {
 .proc-hdr {
     font-family: "JetBrains Mono";
     font-weight: bold;
-    font-size: 11px;
+    font-size: 12px;
     color: #7aa2f7;
     margin-bottom: 4px;
 }
 .proc-row {
     font-family: "JetBrains Mono";
-    font-size: 11px;
+    font-size: 12px;
     color: #cbd5e1;
 }
 button.mini-btn {
@@ -80,7 +80,7 @@ button.mini-btn {
     border-radius: 6px;
     padding: 2px 7px;
     font-family: "JetBrains Mono";
-    font-size: 10px;
+    font-size: 11px;
     color: #94a3b8;
 }
 button.mini-btn:hover {
