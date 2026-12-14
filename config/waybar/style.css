@@ -2,7 +2,7 @@
     border: none;
     border-radius: 0;
     font-family: "Inter", "Ubuntu", "Noto Sans", sans-serif;
-    font-size: 13.5px;
+    font-size: 12px;
     font-weight: 500;
     min-height: 0;
 }
@@ -43,7 +43,7 @@ window#waybar {
     padding: 0 7px;
     margin: 2px 1px;
     border-radius: 8px;
-    font-size: 13.5px;
+    font-size: 12px;
     color: #cbd5e1;
     background-color: transparent;
     transition: all 180ms cubic-bezier(0.16, 1, 0.3, 1);
