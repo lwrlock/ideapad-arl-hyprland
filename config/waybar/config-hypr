@@ -1,10 +1,10 @@
 {
     "layer": "top",
     "position": "top",
-    "height": 44,
-    "margin-top": 8,
-    "margin-left": 20,
-    "margin-right": 20,
+    "height": 36,
+    "margin-top": 6,
+    "margin-left": 14,
+    "margin-right": 14,
     "modules-left": [
         "custom/hypr-ws",
         "custom/win-min",
