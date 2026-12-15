@@ -233,17 +233,20 @@ class AudioPopup(Gtk.Window):
                 f.write("1")
         subprocess.run(["pactl", "set-default-sink", target_sink], check=False)
         subprocess.run(["pactl", "set-sink-mute", target_sink, "0"], check=False)
-        try:
-            inputs = json.loads(run(["pactl", "-f", "json", "list", "sink-inputs"]) or "[]")
-        except Exception:
-            inputs = []
-        for inp in inputs:
-            props = inp.get("properties") or {}
-            nname = (props.get("node.name") or "").lower()
-            aname = (props.get("application.name") or "").lower()
-            if nname == "jbl_hifi_out" or "filter-chain" in nname or "filter-chain" in aname:
-                continue
-            subprocess.run(["pactl", "move-sink-input", str(inp.get("index")), target_sink], check=False)
+        raw = run(["pactl", "list", "sink-inputs"])
+        cur_id, cur_node, cur_app = "", "", ""
+        for line in raw.splitlines():
+            if line.startswith("Sink Input #"):
+                if cur_id and cur_node != "jbl_hifi_out" and "filter-chain" not in cur_node and "filter-chain" not in cur_app:
+                    subprocess.run(["pactl", "move-sink-input", cur_id, target_sink], check=False)
+                cur_id = line.split("#", 1)[1].strip()
+                cur_node, cur_app = "", ""
+            elif "node.name =" in line:
+                cur_node = line.split("=", 1)[1].strip().strip('"').lower()
+            elif "application.name =" in line:
+                cur_app = line.split("=", 1)[1].strip().strip('"').lower()
+        if cur_id and cur_node != "jbl_hifi_out" and "filter-chain" not in cur_node and "filter-chain" not in cur_app:
+            subprocess.run(["pactl", "move-sink-input", cur_id, target_sink], check=False)
         for sn, btn in self.sink_btns.items():
             ctx = btn.get_style_context()
             ctx.add_class("active-pill") if sn == target_sink else ctx.remove_class("active-pill")

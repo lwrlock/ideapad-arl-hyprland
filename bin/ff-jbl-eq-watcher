@@ -50,20 +50,28 @@ def move_all_to(target_sink: str) -> None:
             target_idx = parts[0]
             break
 
-    raw = run_pactl("-f", "json", "list", "sink-inputs")
-    try:
-        inputs = json.loads(raw) if raw else []
-    except Exception:
-        inputs = []
-    for inp in inputs:
-        props = inp.get("properties") or {}
-        nname = (props.get("node.name") or "").lower()
-        aname = (props.get("application.name") or "").lower()
+    raw = run_pactl("list", "sink-inputs")
+    cur_id, cur_sink, cur_node, cur_app = "", "", "", ""
+    entries = []
+    for line in raw.splitlines():
+        if line.startswith("Sink Input #"):
+            if cur_id:
+                entries.append((cur_id, cur_sink, cur_node, cur_app))
+            cur_id = line.split("#", 1)[1].strip()
+            cur_sink, cur_node, cur_app = "", "", ""
+        elif line.strip().startswith("Sink:"):
+            cur_sink = line.split(":", 1)[1].strip()
+        elif "node.name =" in line:
+            cur_node = line.split("=", 1)[1].strip().strip('"').lower()
+        elif "application.name =" in line:
+            cur_app = line.split("=", 1)[1].strip().strip('"').lower()
+    if cur_id:
+        entries.append((cur_id, cur_sink, cur_node, cur_app))
+
+    for inp_id, cur_sink, nname, aname in entries:
         # Never reroute the filter-chain's own playback link
         if nname == "jbl_hifi_out" or "filter-chain" in nname or "filter-chain" in aname:
             continue
-        inp_id = str(inp.get("index", ""))
-        cur_sink = str(inp.get("sink", ""))
         if inp_id and (target_idx is None or cur_sink != target_idx):
             subprocess.run(["pactl", "move-sink-input", inp_id, target_sink], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
